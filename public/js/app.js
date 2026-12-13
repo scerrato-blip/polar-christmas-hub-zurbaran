@@ -443,7 +443,7 @@ function renderHostTopbar() {
         ${isEmbeddedFrame() ? `<a class="btn btn-ice btn-sm" href="${escapeHtml(window.location.href)}" target="_blank" rel="noopener" style="text-decoration:none;">⛶ Full Screen</a>` : ''}
         <button class="btn btn-sm ${state.host.includeChristmas ? 'btn-ice' : 'btn-ghost'}" id="tb-xmas" title="Mix Christmas vocabulary & trivia">❄️ Xmas ${state.host.includeChristmas ? 'ON' : 'OFF'}</button>
         <button class="btn btn-sm ${state.host.giftStealEnabled ? 'btn-gold' : 'btn-ghost'}" id="tb-gifts" title="Gift Steal bonus after rounds">🎁 Gifts ${state.host.giftStealEnabled ? 'ON' : 'OFF'}</button>
-        <button class="btn btn-sm btn-secondary" id="tb-music" title="Toggle Winter Music Box">${SFX.musicEnabled ? '🎵 Music ON' : '🎵 Music'}</button>
+        <button class="btn btn-sm ${SFX.musicEnabled ? 'btn-gold' : 'btn-secondary'}" id="tb-music" title="Toggle Winter Music Box">${SFX.musicEnabled ? '🎵 Music ON' : '🎵 Music'}</button>
         <button class="btn btn-sm btn-secondary" id="tb-sfx" title="Toggle Sound Effects">${SFX.sfxEnabled ? '🔊' : '🔇'}</button>
         <button class="btn btn-sm btn-secondary" id="tb-theme" title="Polar Night / Snow Day">${state.theme === 'dark' ? '☀️ Light' : '🌌 Aurora'}</button>
         <button class="btn btn-sm btn-primary" id="tb-teacher">👩‍🏫 Teacher</button>
@@ -470,13 +470,17 @@ function wireHostTopbar(root, onRerender) {
     await syncHostMeta({ giftStealEnabled: !state.host.giftStealEnabled });
     onRerender();
   };
-  root.querySelector('#tb-music').onclick = () => {
-    SFX.toggleMusic();
-    onRerender();
+  const musicBtn = root.querySelector('#tb-music');
+  musicBtn.onclick = () => {
+    const on = SFX.toggleMusic();
+    musicBtn.textContent = on ? '🎵 Music ON' : '🎵 Music';
+    musicBtn.classList.toggle('btn-gold', on);
+    musicBtn.classList.toggle('btn-secondary', !on);
   };
-  root.querySelector('#tb-sfx').onclick = () => {
-    SFX.toggleSfx();
-    onRerender();
+  const sfxBtn = root.querySelector('#tb-sfx');
+  sfxBtn.onclick = () => {
+    const on = SFX.toggleSfx();
+    sfxBtn.textContent = on ? '🔊' : '🔇';
   };
   root.querySelector('#tb-theme').onclick = () => {
     state.theme = state.theme === 'dark' ? 'light' : 'dark';
@@ -701,6 +705,7 @@ function renderLanding(prefillPin = '', autoOpenTeacher = false) {
   app.innerHTML = `
     <div style="display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-bottom:8px;">
       ${embedded ? `<a class="btn btn-ice btn-sm" href="${escapeHtml(window.location.href)}" target="_blank" rel="noopener" style="text-decoration:none;">⛶ Full Screen</a>` : ''}
+      <button class="btn btn-sm ${SFX.musicEnabled ? 'btn-gold' : 'btn-secondary'}" id="ld-music">${SFX.musicEnabled ? '🎵 Music ON' : '🎵 Music'}</button>
       <button class="btn btn-secondary btn-sm" id="ld-theme">${state.theme === 'dark' ? '☀️ Light' : '🌌 Aurora'}</button>
       <button class="btn btn-primary btn-sm" id="ld-teacher-btn">👩‍🏫 Teacher Mode</button>
     </div>
@@ -784,6 +789,15 @@ function renderLanding(prefillPin = '', autoOpenTeacher = false) {
     </div>
   `;
 
+  const ldMusic = app.querySelector('#ld-music');
+  if (ldMusic) {
+    ldMusic.onclick = () => {
+      const on = SFX.toggleMusic();
+      ldMusic.textContent = on ? '🎵 Music ON' : '🎵 Music';
+      ldMusic.classList.toggle('btn-gold', on);
+      ldMusic.classList.toggle('btn-secondary', !on);
+    };
+  }
   app.querySelector('#ld-theme').onclick = () => {
     state.theme = state.theme === 'dark' ? 'light' : 'dark';
     applyTheme();
