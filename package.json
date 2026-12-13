@@ -1,0 +1,17 @@
+{
+  "name": "polar-english-christmas-hub",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Polar English Christmas Hub — Classroom games portal (1º ESO to 1º Bachillerato) with Live Mobile Kahoot-style Rooms and Turn-Based Whiteboard Mode",
+  "scripts": {
+    "sync-banks": "node scripts/sync-banks.mjs",
+    "build": "node scripts/build.mjs",
+    "dev": "node dev-server.mjs",
+    "test:api": "node scripts/test-api.mjs"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0",
+    "qrcode-generator": "^1.4.4"
+  }
+}
