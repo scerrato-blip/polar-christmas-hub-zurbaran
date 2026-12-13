@@ -809,3 +809,54 @@ button, input, select { font-family: inherit; }
   .gift-box .gift-emoji { font-size: 2rem; }
   .rosco-wrap { width: min(320px, 86vw); }
 }
+
+/* Pre-game Bilingual Instructions Box */
+.instructions-box {
+  background: var(--surface-soft);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  text-align: left;
+}
+.instructions-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.instructions-goal {
+  font-weight: 700;
+  font-size: 0.9rem;
+  margin: 0 0 8px;
+  line-height: 1.35;
+  color: var(--text);
+}
+.instructions-list {
+  margin: 0 0 8px;
+  padding-left: 20px;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+.instructions-list li {
+  margin-bottom: 4px;
+}
+.instructions-list li:last-child {
+  margin-bottom: 0;
+}
+.instructions-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+.instructions-meta strong {
+  color: var(--text);
+}

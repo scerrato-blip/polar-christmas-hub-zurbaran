@@ -1,9 +1,9 @@
 import { escapeHtml } from '../snow.js';
 import { SFX } from '../audio.js';
 import { getShowdownPool, shuffle } from '../pool.js';
+import { renderInstructionsBox, wireInstructionsBox } from './instructions.js';
 
 export function mountGrinchBoss(container, ctx, onDone) {
-  SFX.grinchAlarm();
   const isLive = typeof ctx.hasLivePhones === 'function'
     ? ctx.hasLivePhones()
     : (ctx.state.mode === 'live' && ctx.getPlayers().length > 0);
@@ -18,7 +18,7 @@ export function mountGrinchBoss(container, ctx, onDone) {
     };
   });
 
-  if (isLive) {
+  function startLiveBattle() {
     const players = ctx.getPlayers();
     const target = Math.max(8, players.length * 3);
     let timeLeft = 28;
@@ -118,83 +118,116 @@ export function mountGrinchBoss(container, ctx, onDone) {
       if (tEl) tEl.textContent = `${Math.max(0, timeLeft)}s`;
       if (timeLeft <= 0) finishBoss(shield >= target);
     }, 1000);
-    return;
   }
 
-  // Turn-based Cooperative Class Blitz
-  let idx = 0;
-  let hits = 0;
-  const target = 6;
-  let timeLeft = 35;
+  function startTurnBattle() {
+    let idx = 0;
+    let hits = 0;
+    const target = 6;
+    let timeLeft = 35;
+    let timer = null;
 
-  const paintTurn = () => {
-    const q = questions[idx % questions.length];
-    const pct = Math.min(100, Math.round((hits / target) * 100));
-    container.innerHTML = `
-      <div class="card grinch-stage">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <button class="btn btn-secondary btn-sm" id="gr-t-exit">← Back</button>
-          <span class="eyebrow" style="color:#86efac;">😈 CLASS CO-OP VS THE GRINCH</span>
-          <span class="pill mono" id="gr-t-time">${timeLeft}s</span>
-        </div>
-        <div class="shield-bar" style="margin-bottom:8px;"><div class="shield-fill" style="width:${pct}%;"></div></div>
-        <div class="mono" style="text-align:center; color:var(--gold); font-weight:800; margin-bottom:14px;">${hits} / ${target} Correct Together = +300 pts for All Teams!</div>
-        <h2 class="big-prompt" style="margin-bottom:16px;">${escapeHtml(q.prompt)}</h2>
-        <div class="choice-grid">
-          ${q.options.map((o, i) => `
-            <button type="button" class="choice-btn choice-${i % 4} gr-t-opt" data-i="${i}"><span>❄️</span><span>${escapeHtml(o)}</span></button>
-          `).join('')}
-        </div>
-      </div>
-    `;
-    container.querySelector('#gr-t-exit').onclick = () => { clearInterval(timer); onDone(); };
-    container.querySelectorAll('.gr-t-opt').forEach(btn => {
-      btn.onclick = async () => {
-        if (Number(btn.dataset.i) === q.correctIdx) {
-          hits++;
-          SFX.correct();
-        } else {
-          SFX.wrong();
-        }
-        idx++;
-        if (hits >= target) {
-          clearInterval(timer);
-          SFX.fanfare();
-          const nextScores = { ...ctx.state.scores };
-          ctx.getPlayers().forEach(p => { nextScores[p.id] = (nextScores[p.id] || 0) + 300; });
-          await ctx.setScores(nextScores);
-          container.innerHTML = `
-            <div class="card grinch-stage" style="text-align:center; padding:34px;">
-              <h1>🎉 GRINCH DEFEATED!</h1>
-              <p style="font-size:1.2rem;">+300 Bonus Points awarded to every team!</p>
-              <button class="btn btn-gold btn-lg" id="gr-t-done">Back to Hub →</button>
-            </div>
-          `;
-          container.querySelector('#gr-t-done').onclick = onDone;
-        } else {
-          paintTurn();
-        }
-      };
-    });
-  };
-
-  paintTurn();
-  const timer = setInterval(() => {
-    timeLeft--;
-    const tEl = container.querySelector('#gr-t-time');
-    if (tEl) tEl.textContent = `${Math.max(0, timeLeft)}s`;
-    if (timeLeft <= 0) {
+    const cleanupTurn = () => {
       clearInterval(timer);
-      SFX.wrong();
+      timer = null;
+    };
+    ctx.setCleanup(cleanupTurn);
+
+    const paintTurn = () => {
+      const q = questions[idx % questions.length];
+      const pct = Math.min(100, Math.round((hits / target) * 100));
       container.innerHTML = `
-        <div class="card grinch-stage" style="text-align:center; padding:34px;">
-          <h1>😈 Time’s Up!</h1>
-          <p>You scored ${hits}/${target} hits. Try again on the next Advent door!</p>
-          <button class="btn btn-secondary btn-lg" id="gr-t-fail">Back to Hub →</button>
+        <div class="card grinch-stage">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <button class="btn btn-secondary btn-sm" id="gr-t-exit">← Back</button>
+            <span class="eyebrow" style="color:#86efac;">😈 CLASS CO-OP VS THE GRINCH</span>
+            <span class="pill mono" id="gr-t-time">${timeLeft}s</span>
+          </div>
+          <div class="shield-bar" style="margin-bottom:8px;"><div class="shield-fill" style="width:${pct}%;"></div></div>
+          <div class="mono" style="text-align:center; color:var(--gold); font-weight:800; margin-bottom:14px;">${hits} / ${target} Correct Together = +300 pts for All Teams!</div>
+          <h2 class="big-prompt" style="margin-bottom:16px;">${escapeHtml(q.prompt)}</h2>
+          <div class="choice-grid">
+            ${q.options.map((o, i) => `
+              <button type="button" class="choice-btn choice-${i % 4} gr-t-opt" data-i="${i}"><span>❄️</span><span>${escapeHtml(o)}</span></button>
+            `).join('')}
+          </div>
         </div>
       `;
-      container.querySelector('#gr-t-fail').onclick = onDone;
-    }
-  }, 1000);
-  ctx.setCleanup(() => clearInterval(timer));
+      container.querySelector('#gr-t-exit').onclick = () => { cleanupTurn(); onDone(); };
+      container.querySelectorAll('.gr-t-opt').forEach(btn => {
+        btn.onclick = async () => {
+          if (Number(btn.dataset.i) === q.correctIdx) {
+            hits++;
+            SFX.correct();
+          } else {
+            SFX.wrong();
+          }
+          idx++;
+          if (hits >= target) {
+            cleanupTurn();
+            SFX.fanfare();
+            const nextScores = { ...ctx.state.scores };
+            ctx.getPlayers().forEach(p => { nextScores[p.id] = (nextScores[p.id] || 0) + 300; });
+            await ctx.setScores(nextScores);
+            container.innerHTML = `
+              <div class="card grinch-stage" style="text-align:center; padding:34px;">
+                <h1>🎉 GRINCH DEFEATED!</h1>
+                <p style="font-size:1.2rem;">+300 Bonus Points awarded to every team!</p>
+                <button class="btn btn-gold btn-lg" id="gr-t-done">Back to Hub →</button>
+              </div>
+            `;
+            container.querySelector('#gr-t-done').onclick = onDone;
+          } else {
+            paintTurn();
+          }
+        };
+      });
+    };
+
+    paintTurn();
+    timer = setInterval(() => {
+      timeLeft--;
+      const tEl = container.querySelector('#gr-t-time');
+      if (tEl) tEl.textContent = `${Math.max(0, timeLeft)}s`;
+      if (timeLeft <= 0) {
+        cleanupTurn();
+        SFX.wrong();
+        container.innerHTML = `
+          <div class="card grinch-stage" style="text-align:center; padding:34px;">
+            <h1>😈 Time’s Up!</h1>
+            <p>You scored ${hits}/${target} hits. Try again on the next Advent door!</p>
+            <button class="btn btn-secondary btn-lg" id="gr-t-fail">Back to Hub →</button>
+          </div>
+        `;
+        container.querySelector('#gr-t-fail').onclick = onDone;
+      }
+    }, 1000);
+  }
+
+  function renderBriefing() {
+    ctx.setCleanup(() => {});
+    container.innerHTML = `
+      <div class="card grinch-stage" style="max-width:860px; margin:0 auto;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <button class="btn btn-secondary btn-sm" id="gr-brief-back">← Back to Hub</button>
+          <span class="pill pill-gold">+300 Pts Co-op Challenge</span>
+        </div>
+        <span class="eyebrow" style="color:#86efac;">😈 EMERGENCY CO-OP BOSS!</span>
+        <h2 style="margin:4px 0 10px;">The Grinch Boss Battle</h2>
+
+        ${renderInstructionsBox('grinch', isLive)}
+
+        <button class="btn btn-gold btn-xl" id="gr-start-battle" style="width:100%;">😈 Start Grinch Battle →</button>
+      </div>
+    `;
+    wireInstructionsBox(container);
+    container.querySelector('#gr-brief-back').onclick = onDone;
+    container.querySelector('#gr-start-battle').onclick = () => {
+      SFX.grinchAlarm();
+      if (isLive) startLiveBattle();
+      else startTurnBattle();
+    };
+  }
+
+  renderBriefing();
 }

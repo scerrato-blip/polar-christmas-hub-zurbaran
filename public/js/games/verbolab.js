@@ -1,6 +1,7 @@
 import { escapeHtml } from '../snow.js';
 import { SFX } from '../audio.js';
 import { getVerbsPool, getAllEligibleVerbs, shuffle } from '../pool.js';
+import { renderInstructionsBox, wireInstructionsBox } from './instructions.js';
 
 const FORM_META = {
   base: { key: 'base', label: 'Infinitive', placeholder: 'e.g. write' },
@@ -107,22 +108,20 @@ export function mountVerboLab(container, ctx) {
 
   function renderSetup() {
     cleanup();
+    const isLive = hasLivePhones();
     const eligibleCount = getAllEligibleVerbs(ctx.state.course, ctx.state.unitScope).length;
     container.innerHTML = `
-      <div class="card" style="max-width:760px; margin:0 auto;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <div class="card" style="max-width:860px; margin:0 auto;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
           <button class="btn btn-secondary btn-sm" id="vl-back">← Back to Hub</button>
           <span class="pill pill-gold">${eligibleCount} Active Irregular Verbs</span>
         </div>
         <span class="eyebrow">⚡ VerboLab · Polar Sprint</span>
-        <h2 style="margin:6px 0 8px;">Irregular Verbs Challenge</h2>
-        <p style="color:var(--text-secondary); margin-bottom:18px;">
-          ${hasLivePhones()
-            ? 'Students answer simultaneously on their phones for speed points & Gift Steal!'
-            : 'Teams/students take turns at the whiteboard with UK pronunciation.'}
-        </p>
+        <h2 style="margin:4px 0 10px;">Irregular Verbs Challenge</h2>
 
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px; margin-bottom:18px;">
+        ${renderInstructionsBox('verbolab', isLive)}
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px; margin-bottom:14px;">
           <div>
             <label style="display:block; font-size:0.8rem; font-weight:700; color:var(--text-secondary); margin-bottom:5px;">MODE</label>
             <select id="vl-type" class="ctrl">
@@ -143,6 +142,7 @@ export function mountVerboLab(container, ctx) {
         <button class="btn btn-primary btn-xl" id="vl-start" style="width:100%;">Start VerboLab →</button>
       </div>
     `;
+    wireInstructionsBox(container);
     container.querySelector('#vl-back').onclick = () => ctx.rerenderHub();
     container.querySelector('#vl-start').onclick = () => {
       quizType = container.querySelector('#vl-type').value;

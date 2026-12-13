@@ -1,6 +1,7 @@
 import { RoomAPI } from './api-client.js';
 import { escapeHtml } from './snow.js';
 import { SFX } from './audio.js';
+import { renderInstructionsBox, wireInstructionsBox, GAME_INSTRUCTIONS } from './games/instructions.js';
 
 const REACTIONS = ['❄️', '🎄', '🎅', '🔔', '⭐', '🔥'];
 
@@ -16,6 +17,8 @@ export function mountStudentClient(container, ctx) {
   let lastSnowballSeen = 0;
   let snowballTaps = 0;
   let lastReactAt = 0;
+  let briefingLang = 'en';
+  let lastBriefingRoundId = '';
 
   let latestData = null;
 
@@ -407,7 +410,24 @@ export function mountStudentClient(container, ctx) {
     }
 
     let html = '';
-    if (meta.phase === 'lobby' || meta.phase === 'hub') {
+    if (meta.phase === 'briefing') {
+      if (meta.roundId && meta.roundId !== lastBriefingRoundId) {
+        briefingLang = 'en';
+        lastBriefingRoundId = meta.roundId;
+      }
+      const inst = GAME_INSTRUCTIONS[meta.gameId] || {};
+      const title = `${inst.icon || '🎄'} ${(inst.en && inst.en.title) || 'Get Ready!'}`;
+      html = `
+        ${renderHeader(data)}
+        <div class="card">
+          <span class="eyebrow">📖 Pre-Game Briefing</span>
+          <h2 style="margin:4px 0 6px;">${escapeHtml(title)}</h2>
+          <p style="color:var(--text-secondary); font-size:0.9rem; margin:0 0 12px;">Read the rules while the teacher configures the round on the board.</p>
+          ${renderInstructionsBox(meta.gameId, true, briefingLang)}
+          ${renderReactionBar()}
+        </div>
+      `;
+    } else if (meta.phase === 'lobby' || meta.phase === 'hub') {
       html = renderWaitScreen(data, 'You’re In! Watch the Board', 'The teacher will start the next Christmas game shortly.');
     } else if (meta.phase === 'podium') {
       html = renderWaitScreen(data, `Final Rank: #${data.myRank || 1} 🏆`, `Total Christmas Cup Score: ${data.myScore} points!`);
@@ -462,6 +482,10 @@ export function mountStudentClient(container, ctx) {
         if (latestData) renderFromData(latestData);
       };
     }
+
+    wireInstructionsBox(container, nextLang => {
+      briefingLang = nextLang;
+    });
 
     // 4-Choice buttons
     container.querySelectorAll('.choice-btn[data-idx]').forEach(btn => {

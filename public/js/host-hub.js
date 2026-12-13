@@ -59,9 +59,18 @@ export const CHRISTMAS_GAMES = [
 let activeHubTab = 'games'; // 'games' | 'advent'
 
 function launchGameById(container, ctx, gameId, multiplier = 1) {
-  ctx.state.phase = 'playing';
+  ctx.state.phase = 'briefing';
   ctx.state.gameId = gameId;
   ctx.state.multiplier = multiplier;
+
+  if (ctx.state.mode === 'live') {
+    ctx.syncMeta({
+      phase: 'briefing',
+      gameId,
+      roundId: `brief_${gameId}_${Date.now()}`,
+      roundData: { gameId, multiplier }
+    }).catch(() => {});
+  }
 
   const gameCtx = {
     ...ctx,

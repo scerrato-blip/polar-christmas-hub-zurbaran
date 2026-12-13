@@ -1,6 +1,7 @@
 import { escapeHtml } from '../snow.js';
 import { SFX } from '../audio.js';
 import { getVerbsPool, getVocabPool, getAllEligibleVerbs, getAllEligibleVocab, shuffle } from '../pool.js';
+import { renderInstructionsBox, wireInstructionsBox } from './instructions.js';
 
 const SLICE_COLORS = ['#0c4a6e', '#164e63', '#1e3a8a', '#312e81', '#0f766e', '#9f1239'];
 
@@ -70,21 +71,19 @@ export function mountVerbWheel(container, ctx) {
 
   function renderSetup() {
     cleanup();
+    const isLive = hasLivePhones();
     container.innerHTML = `
-      <div class="card" style="max-width:760px; margin:0 auto;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <div class="card" style="max-width:860px; margin:0 auto;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
           <button class="btn btn-secondary btn-sm" id="vw-back">← Back to Hub</button>
           <span class="pill pill-gold">12-Slice Polar Wheel</span>
         </div>
         <span class="eyebrow">🎡 Polar Roulette</span>
-        <h2 style="margin:6px 0 8px;">Spin the Wheel of Verbs &amp; Lexis!</h2>
-        <p style="color:var(--text-secondary); margin-bottom:18px;">
-          ${hasLivePhones()
-            ? 'Spin the wheel on the board — as soon as it lands, every student races to answer on their phone!'
-            : 'Teams take turns spinning the Polar Roulette and solving the landed verb or vocabulary item.'}
-        </p>
+        <h2 style="margin:4px 0 10px;">Spin the Wheel of Verbs &amp; Lexis!</h2>
 
-        <div style="margin-bottom:18px;">
+        ${renderInstructionsBox('verbwheel', isLive)}
+
+        <div style="margin-bottom:14px;">
           <label style="display:block; font-size:0.8rem; font-weight:700; color:var(--text-secondary); margin-bottom:5px;">WHEEL CONTENT</label>
           <select id="vw-mode" class="ctrl" style="max-width:340px;">
             <option value="verbs" selected>⚡ Irregular Verbs</option>
@@ -95,6 +94,7 @@ export function mountVerbWheel(container, ctx) {
         <button class="btn btn-primary btn-xl" id="vw-start" style="width:100%;">Open Polar Roulette →</button>
       </div>
     `;
+    wireInstructionsBox(container);
     container.querySelector('#vw-back').onclick = () => ctx.rerenderHub();
     container.querySelector('#vw-start').onclick = () => {
       contentMode = container.querySelector('#vw-mode').value;

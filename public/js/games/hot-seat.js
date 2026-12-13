@@ -1,6 +1,7 @@
 import { escapeHtml } from '../snow.js';
 import { SFX } from '../audio.js';
 import { getAllEligibleVocab, shuffle } from '../pool.js';
+import { renderInstructionsBox, wireInstructionsBox } from './instructions.js';
 
 export function mountHotSeat(container, ctx) {
   let roundDuration = 60;
@@ -35,22 +36,20 @@ export function mountHotSeat(container, ctx) {
 
   function renderSetup() {
     cleanup();
+    const isLive = hasLivePhones();
     const eligible = getAllEligibleVocab(ctx.state.course, ctx.state.unitScope, ctx.state.includeChristmas);
     container.innerHTML = `
-      <div class="card" style="max-width:760px; margin:0 auto;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <div class="card" style="max-width:860px; margin:0 auto;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
           <button class="btn btn-secondary btn-sm" id="hs-back">← Back to Hub</button>
           <span class="pill pill-gold">${eligible.length} Lexical Cards Ready</span>
         </div>
         <span class="eyebrow">🔥 Hot Seat · Taboo Blizzard</span>
-        <h2 style="margin:6px 0 8px;">Group Definition Sprint</h2>
-        <p style="color:var(--text-secondary); margin-bottom:18px;">
-          ${hasLivePhones()
-            ? 'One student sits in the Hot Seat (their phone hides the word!). Everyone else sees the target + forbidden Taboo words on their phones and describes it in English!'
-            : 'One teammate faces away from the board while teammates describe the word without saying the forbidden words!'}
-        </p>
+        <h2 style="margin:4px 0 10px;">Group Definition Sprint</h2>
 
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:18px;">
+        ${renderInstructionsBox('hotseat', isLive)}
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:14px;">
           <div>
             <label style="display:block; font-size:0.8rem; font-weight:700; color:var(--text-secondary); margin-bottom:5px;">SECONDS PER ROUND</label>
             <select id="hs-dur" class="ctrl">
@@ -71,6 +70,7 @@ export function mountHotSeat(container, ctx) {
       </div>
     `;
 
+    wireInstructionsBox(container);
     container.querySelector('#hs-back').onclick = () => ctx.rerenderHub();
     container.querySelector('#hs-start').onclick = () => {
       roundDuration = Number(container.querySelector('#hs-dur').value) || 60;

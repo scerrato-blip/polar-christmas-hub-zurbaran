@@ -1,6 +1,7 @@
 import { escapeHtml } from '../snow.js';
 import { SFX } from '../audio.js';
 import { buildRoscoSet, getPasapalabraMinis } from '../pool.js';
+import { renderInstructionsBox, wireInstructionsBox } from './instructions.js';
 
 function normAns(s) {
   return String(s || '')
@@ -64,20 +65,17 @@ export function mountPasapalabra(container, ctx) {
     cleanup();
     const isLive = hasLivePhones();
     container.innerHTML = `
-      <div class="card" style="max-width:760px; margin:0 auto;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <div class="card" style="max-width:860px; margin:0 auto;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
           <button class="btn btn-secondary btn-sm" id="pp-back">← Back to Hub</button>
           <span class="pill pill-gold">26-Letter Polar Rosco A–Z</span>
         </div>
         <span class="eyebrow">🔤 Pasapalabra · Christmas Edition</span>
-        <h2 style="margin:6px 0 8px;">Configure Polar Rosco</h2>
-        <p style="color:var(--text-secondary); margin-bottom:18px;">
-          ${isLive
-            ? 'Choose whether every student types each letter on their phone (Mass Rosco) or races to hit the Buzzer!'
-            : 'Teams take turns answering around the 26-letter wheel on the classroom board.'}
-        </p>
+        <h2 style="margin:4px 0 10px;">Configure Polar Rosco</h2>
 
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:18px;">
+        ${renderInstructionsBox('pasapalabra', isLive)}
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:14px;">
           ${isLive ? `
             <div>
               <label style="display:block; font-size:0.8rem; font-weight:700; color:var(--text-secondary); margin-bottom:5px;">MOBILE INTERACTION</label>
@@ -100,6 +98,7 @@ export function mountPasapalabra(container, ctx) {
       </div>
     `;
 
+    wireInstructionsBox(container);
     container.querySelector('#pp-back').onclick = () => ctx.rerenderHub();
     container.querySelector('#pp-start').onclick = () => {
       if (isLive) submode = container.querySelector('#pp-sub')?.value || 'mass';

@@ -1,6 +1,7 @@
 import { escapeHtml } from '../snow.js';
 import { SFX } from '../audio.js';
 import { getAllEligibleVocab, getSpeakingTopics, shuffle } from '../pool.js';
+import { renderInstructionsBox, wireInstructionsBox } from './instructions.js';
 
 export function mountHiddenWord(container, ctx) {
   let duration = 60;
@@ -28,22 +29,20 @@ export function mountHiddenWord(container, ctx) {
 
   function renderSetup() {
     cleanup();
+    const isLive = hasLivePhones();
     const vocabCount = getAllEligibleVocab(ctx.state.course, ctx.state.unitScope, ctx.state.includeChristmas).length;
     container.innerHTML = `
-      <div class="card" style="max-width:760px; margin:0 auto;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <div class="card" style="max-width:860px; margin:0 auto;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
           <button class="btn btn-secondary btn-sm" id="hw-back">← Back to Hub</button>
           <span class="pill pill-gold">${vocabCount} Secret Words Ready</span>
         </div>
         <span class="eyebrow">🤫 Hidden Word · Secret Elf Speaking Studio</span>
-        <h2 style="margin:6px 0 8px;">Embed the Secret Word Naturally!</h2>
-        <p style="color:var(--text-secondary); margin-bottom:18px;">
-          ${hasLivePhones()
-            ? 'The secret word is sent PRIVATELY to the speaker’s phone! Classmates listen and tap the word on their Suspect Radar when they catch it.'
-            : 'The speaker peeks at the Privacy Shield on the board, then speaks naturally while classmates try to spot the secret word.'}
-        </p>
+        <h2 style="margin:4px 0 10px;">Embed the Secret Word Naturally!</h2>
 
-        <div style="margin-bottom:18px;">
+        ${renderInstructionsBox('hiddenword', isLive)}
+
+        <div style="margin-bottom:14px;">
           <label style="display:block; font-size:0.8rem; font-weight:700; color:var(--text-secondary); margin-bottom:5px;">SPEAKING DURATION</label>
           <select id="hw-dur" class="ctrl" style="max-width:240px;">
             <option value="45">45 seconds</option>
@@ -55,6 +54,7 @@ export function mountHiddenWord(container, ctx) {
         <button class="btn btn-primary btn-xl" id="hw-start" style="width:100%;">Start Speaking Session →</button>
       </div>
     `;
+    wireInstructionsBox(container);
     container.querySelector('#hw-back').onclick = () => ctx.rerenderHub();
     container.querySelector('#hw-start').onclick = () => {
       duration = Number(container.querySelector('#hw-dur').value) || 60;
