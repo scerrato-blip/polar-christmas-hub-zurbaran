@@ -143,7 +143,7 @@ export function mountVerbWheel(container, ctx) {
             <span class="pill pill-gold">${ctx.state.mode === 'live' ? '📱 Live Wheel Challenge' : `Turn: ${active ? `${escapeHtml(active.avatar)} ${escapeHtml(active.name)}` : 'Class'}`}</span>
             <button class="btn btn-ice btn-sm" id="vw-reload">↻ New Slices</button>
           </div>
-          <canvas id="vw-canvas" style="width:min(380px, 86vw); height:min(380px, 86vw); display:block; margin:0 auto;"></canvas>
+          <canvas id="vw-canvas" style="width:min(310px, 46vh, 84vw); height:min(310px, 46vh, 84vw); display:block; margin:0 auto;"></canvas>
           <button class="btn btn-primary btn-xl" id="vw-spin" style="margin-top:14px; width:100%;">🎡 SPIN THE POLAR WHEEL!</button>
         </div>
 

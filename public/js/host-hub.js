@@ -16,45 +16,47 @@ export const CHRISTMAS_GAMES = [
     id: 'verbolab',
     icon: '⚡',
     title: 'VerboLab · Polar Sprint',
-    badge: 'Irregular Verbs',
-    desc: 'Fast irregular verbs challenge (Infinitive, Past, Participle, -ING) with UK pronunciation and Gift Steal!'
+    badge: 'Verbs',
+    desc: 'Fast irregular verbs quiz or 2-form typing with UK audio & Gift Steal.'
   },
   {
     id: 'pasapalabra',
     icon: '🔤',
     title: 'Pasapalabra · Polar Rosco',
-    badge: 'A–Z Rosco + Warm-Ups',
-    desc: 'Official 26-letter SVG Rosco A–Z with Mass Mobile answers, Buzzer mode, or Team turns!'
+    badge: 'A–Z Rosco',
+    desc: '26-letter SVG Rosco with Mass Mobile, Buzzer, or Team turns.'
   },
   {
     id: 'hiddenword',
     icon: '🤫',
     title: 'Hidden Word · Secret Elf',
-    badge: 'Speaking Studio',
-    desc: 'Secret word pushed privately to the speaker’s phone while classmates vote on the Suspect Radar!'
+    badge: 'Speaking',
+    desc: 'Secret word pushed to speaker’s phone + Suspect Radar voting.'
   },
   {
     id: 'hotseat',
     icon: '🔥',
     title: 'Hot Seat · Taboo Blizzard',
-    badge: 'Group Lexical Game',
-    desc: 'Describe the target word without saying forbidden Taboo words! Live mobile cards or whiteboard teams.'
+    badge: 'Teams',
+    desc: 'Describe the word without Taboo clues on phones or board.'
   },
   {
     id: 'verbwheel',
     icon: '🎡',
     title: 'Polar Roulette',
-    badge: 'Verbs & Vocab Wheel',
-    desc: 'High-DPI spinning wheel of Irregular Verbs, Unit Vocabulary, and Christmas terms with live mobile challenges!'
+    badge: 'Wheel',
+    desc: 'Spinning wheel of Verbs, Unit Vocab & Christmas terms.'
   },
   {
     id: 'showdown',
     icon: '❄️',
     title: 'Christmas Showdown',
-    badge: 'Grammar & Trivia Arena',
-    desc: 'Kahoot-style lightning quiz mixing Passed Tenses, Phrasal Verbs, False Friends, Errors & Xmas Trivia!'
+    badge: 'Arena Quiz',
+    desc: 'Kahoot quiz mixing Tenses, Phrasals, False Friends & Xmas Trivia.'
   }
 ];
+
+let activeHubTab = 'games'; // 'games' | 'advent'
 
 function launchGameById(container, ctx, gameId, multiplier = 1) {
   ctx.state.phase = 'playing';
@@ -111,7 +113,7 @@ function renderStandingsCard(ctx) {
           : `<button class="btn btn-secondary btn-sm" id="hub-edit-teams">✏️ Edit Teams</button>`}
       </div>
 
-      <div id="hub-players-list" style="display:flex; flex-direction:column; gap:8px;">
+      <div id="hub-players-list" class="standings-scroll">
         ${players.length ? players.map((p, idx) => `
           <div style="display:flex; align-items:center; justify-content:space-between; padding:10px 12px; border-radius:12px; background:var(--surface-soft); border:1px solid var(--border);">
             <div style="display:flex; align-items:center; gap:10px; font-weight:700;">
@@ -222,45 +224,45 @@ export function renderHostHub(container, ctx) {
   const courseLabel = COURSES_META[ctx.state.course]?.label || ctx.state.course;
   const scopeLabel = ctx.state.unitScope === 'dec' ? '1st Term (Dec)' : 'Full Course';
 
+  const openedCount = (ctx.state.adventOpened || []).length;
+
   container.innerHTML = `
     <div class="stage-grid">
-      <div style="display:flex; flex-direction:column; gap:18px;">
-        <div class="card">
-          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px;">
-            <div>
-              <span class="eyebrow">❄️ Polar Classroom Show · ${escapeHtml(courseLabel)} · ${scopeLabel}</span>
-              <h2 style="margin-top:4px;">Choose Today’s Game</h2>
-            </div>
-            <div class="pill pill-gold">
-              ${counts.verbs} Verbs · ${counts.vocab} Vocab · ${counts.showdown} Quiz
-            </div>
+      <div class="card">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
+          <div>
+            <span class="eyebrow">❄️ ${escapeHtml(courseLabel)} · ${scopeLabel}</span>
+            <h2 style="margin-top:2px; font-size:1.25rem;">${activeHubTab === 'games' ? 'Choose Today’s Game' : 'Advent Challenge Calendar (Dec 13–24)'}</h2>
           </div>
 
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+            <span class="pill pill-gold" style="font-size:0.76rem; padding:4px 10px;">
+              ${counts.verbs}V · ${counts.vocab}W · ${counts.showdown}Q
+            </span>
+            <div class="hub-tabs">
+              <button type="button" class="hub-tab ${activeHubTab === 'games' ? 'active' : ''}" data-tab="games">🎮 6 Star Games</button>
+              <button type="button" class="hub-tab ${activeHubTab === 'advent' ? 'active' : ''}" data-tab="advent">🗓️ Advent (${openedCount}/12)</button>
+            </div>
+          </div>
+        </div>
+
+        ${activeHubTab === 'games' ? `
           <div class="games-grid">
             ${CHRISTMAS_GAMES.map(g => `
               <div class="game-card" data-game="${g.id}">
                 <div>
-                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                     <div class="game-icon">${g.icon}</div>
-                    <span class="pill">${escapeHtml(g.badge)}</span>
+                    <span class="pill" style="font-size:0.72rem; padding:3px 9px;">${escapeHtml(g.badge)}</span>
                   </div>
-                  <h3 style="font-size:1.18rem;">${escapeHtml(g.title)}</h3>
-                  <p style="color:var(--text-secondary); font-size:0.88rem; margin:8px 0 0; line-height:1.45;">${escapeHtml(g.desc)}</p>
+                  <h3 style="font-size:1rem;">${escapeHtml(g.title)}</h3>
+                  <p style="color:var(--text-secondary); font-size:0.82rem; margin:5px 0 0; line-height:1.32;">${escapeHtml(g.desc)}</p>
                 </div>
                 <button type="button" class="btn btn-primary btn-sm" style="width:100%;">Play ${escapeHtml(g.title.split('·')[0].trim())} →</button>
               </div>
             `).join('')}
           </div>
-        </div>
-
-        <!-- 12 ADVENT CHALLENGE DOORS -->
-        <div class="card">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <div>
-              <span class="eyebrow">🗓️ Advent Challenge Calendar (Dec 13–24)</span>
-              <h3 style="margin-top:4px;">Open a Surprise Door for Bonus Multipliers!</h3>
-            </div>
-          </div>
+        ` : `
           <div class="advent-grid">
             ${ADVENT_DOORS.map(d => {
               const isOpen = (ctx.state.adventOpened || []).includes(d.day);
@@ -270,12 +272,12 @@ export function renderHostHub(container, ctx) {
                     <span class="mono" style="font-weight:900; color:var(--gold);">DEC ${d.day}</span>
                     <span class="pill ${isOpen ? 'pill-gold' : ''}" style="padding:2px 7px; font-size:0.68rem;">${escapeHtml(d.badge)}</span>
                   </div>
-                  <div style="font-weight:800; font-size:0.88rem;">${isOpen ? escapeHtml(d.title) : '🎁 Tap to Open'}</div>
+                  <div style="font-weight:800; font-size:0.86rem;">${isOpen ? escapeHtml(d.title) : '🎁 Tap to Open'}</div>
                 </button>
               `;
             }).join('')}
           </div>
-        </div>
+        `}
       </div>
 
       <div id="hub-standings-slot">
@@ -283,6 +285,13 @@ export function renderHostHub(container, ctx) {
       </div>
     </div>
   `;
+
+  container.querySelectorAll('.hub-tab').forEach(tabBtn => {
+    tabBtn.onclick = () => {
+      activeHubTab = tabBtn.dataset.tab;
+      renderHostHub(container, ctx);
+    };
+  });
 
   const wireStandings = () => {
     const qrBtn = container.querySelector('#hub-qr-inline');

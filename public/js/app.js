@@ -440,6 +440,7 @@ function renderHostTopbar() {
       </div>
 
       <div class="topbar-right">
+        ${isEmbeddedFrame() ? `<a class="btn btn-ice btn-sm" href="${escapeHtml(window.location.href)}" target="_blank" rel="noopener" style="text-decoration:none;">⛶ Full Screen</a>` : ''}
         <button class="btn btn-sm ${state.host.includeChristmas ? 'btn-ice' : 'btn-ghost'}" id="tb-xmas" title="Mix Christmas vocabulary & trivia">❄️ Xmas ${state.host.includeChristmas ? 'ON' : 'OFF'}</button>
         <button class="btn btn-sm ${state.host.giftStealEnabled ? 'btn-gold' : 'btn-ghost'}" id="tb-gifts" title="Gift Steal bonus after rounds">🎁 Gifts ${state.host.giftStealEnabled ? 'ON' : 'OFF'}</button>
         <button class="btn btn-sm btn-secondary" id="tb-music" title="Toggle Winter Music Box">${SFX.musicEnabled ? '🎵 Music ON' : '🎵 Music'}</button>
@@ -666,65 +667,64 @@ function renderLanding(prefillPin = '', autoOpenTeacher = false) {
     </div>
 
     <div class="landing-hero">
-      <div class="eyebrow" style="justify-content:center; margin-bottom:8px;">❄️ 1º ESO → 1º Bachillerato · Zero-Login Classroom Portal</div>
+      <div class="eyebrow" style="justify-content:center; margin-bottom:4px;">❄️ 1º ESO → 1º Bachillerato · Zero-Login Classroom Portal</div>
       <h1>Polar English Christmas Hub</h1>
-      <p style="color:var(--text-secondary); max-width:680px; margin:10px auto 0; font-size:1.05rem;">
-        Play live from your phone with a <strong>QR &amp; PIN</strong> (Kahoot-style, name only!) or host on the classroom board in <strong>Turn-Based Mode</strong>.
+      <p style="color:var(--text-secondary); max-width:680px; margin:4px auto 0; font-size:0.94rem;">
+        Play live from your phone with a <strong>QR &amp; PIN</strong> (name only!) or host on the classroom board in <strong>Turn-Based Mode</strong>.
       </p>
     </div>
 
     <div class="landing-grid">
       <!-- CARD 1: STUDENT JOIN (ZERO PASSWORD) -->
-      <section class="card" style="display:flex; flex-direction:column; gap:14px;">
+      <section class="card" style="display:flex; flex-direction:column; gap:10px;">
         <div>
           <span class="eyebrow">📱 Student · No Password Needed</span>
-          <h2 style="margin-top:6px;">Join with Room PIN</h2>
-          <p style="color:var(--text-secondary); font-size:0.92rem; margin:6px 0 0;">Type the 4-digit PIN from the board, enter your first name, and pick a polar avatar.</p>
+          <h2 style="margin-top:4px; font-size:1.3rem;">Join with Room PIN</h2>
+        </div>
+
+        <div class="form-row-pin">
+          <div>
+            <label style="display:block; font-size:0.76rem; font-weight:700; color:var(--text-secondary); margin-bottom:4px;">ROOM PIN</label>
+            <input id="st-pin" class="ctrl mono" placeholder="4829" maxlength="6" inputmode="numeric" value="${escapeHtml(prefillPin)}" style="font-size:1.15rem; text-align:center; letter-spacing:0.14em;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.76rem; font-weight:700; color:var(--text-secondary); margin-bottom:4px;">YOUR NAME</label>
+            <input id="st-name" class="ctrl" placeholder="e.g. Lucía" maxlength="24" value="${escapeHtml(state.student.name)}" />
+          </div>
         </div>
 
         <div>
-          <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--text-secondary); margin-bottom:5px;">ROOM PIN</label>
-          <input id="st-pin" class="ctrl mono" placeholder="e.g. 4829" maxlength="6" inputmode="numeric" value="${escapeHtml(prefillPin)}" style="font-size:1.35rem; text-align:center; letter-spacing:0.18em;" />
-        </div>
-
-        <div>
-          <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--text-secondary); margin-bottom:5px;">YOUR NAME</label>
-          <input id="st-name" class="ctrl" placeholder="e.g. Lucía" maxlength="24" value="${escapeHtml(state.student.name)}" />
-        </div>
-
-        <div>
-          <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--text-secondary); margin-bottom:6px;">PICK YOUR AVATAR</label>
+          <label style="display:block; font-size:0.76rem; font-weight:700; color:var(--text-secondary); margin-bottom:4px;">PICK YOUR AVATAR</label>
           <div class="avatar-grid" id="st-avatars">
             ${AVATARS.map(av => `<button type="button" class="avatar-btn ${av === chosenAvatar ? 'active' : ''}" data-av="${av}">${av}</button>`).join('')}
           </div>
         </div>
 
-        <button type="button" class="btn btn-primary btn-xl" id="st-join">Join Christmas Room →</button>
+        <button type="button" class="btn btn-primary btn-lg" id="st-join" style="margin-top:auto;">Join Christmas Room →</button>
       </section>
 
       <!-- CARD 2: TEACHER MODE (PASSWORD zurbaran2026) -->
-      <section class="card" style="display:flex; flex-direction:column; gap:14px;">
+      <section class="card" style="display:flex; flex-direction:column; gap:10px;">
         <div>
           <span class="eyebrow">👩‍🏫 Teacher / Cover Lesson Mode</span>
-          <h2 style="margin-top:6px;">Host on Whiteboard</h2>
-          <p style="color:var(--text-secondary); font-size:0.92rem; margin:6px 0 0;">Start a Live Mobile Room with QR &amp; PIN, run a Turn-Based game without phones, or reconnect to an active PIN.</p>
+          <h2 style="margin-top:4px; font-size:1.3rem;">Host on Whiteboard</h2>
         </div>
 
         <div>
-          <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--text-secondary); margin-bottom:5px;">TEACHER PASSWORD</label>
+          <label style="display:block; font-size:0.76rem; font-weight:700; color:var(--text-secondary); margin-bottom:4px;">TEACHER PASSWORD</label>
           <input id="tc-pw" class="ctrl" type="password" placeholder="Enter teacher password" value="${escapeHtml(state.teacherPassword)}" />
         </div>
 
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:10px;">
+        <div class="form-row-2">
           <div>
-            <label style="display:block; font-size:0.78rem; font-weight:700; color:var(--text-secondary); margin-bottom:4px;">LEVEL</label>
+            <label style="display:block; font-size:0.76rem; font-weight:700; color:var(--text-secondary); margin-bottom:4px;">LEVEL</label>
             <select id="tc-course" class="ctrl">
               ${ALLOWED_COURSE_ORDER.map(c => `<option value="${c}" ${state.host.course === c ? 'selected' : ''}>${COURSES_META[c].label}</option>`).join('')}
               <option value="MIX" ${state.host.course === 'MIX' ? 'selected' : ''}>All Levels Mix</option>
             </select>
           </div>
           <div>
-            <label style="display:block; font-size:0.78rem; font-weight:700; color:var(--text-secondary); margin-bottom:4px;">CONTENT</label>
+            <label style="display:block; font-size:0.76rem; font-weight:700; color:var(--text-secondary); margin-bottom:4px;">CONTENT</label>
             <select id="tc-scope" class="ctrl">
               <option value="dec" selected>1st Term (Dec)</option>
               <option value="all">Full Course</option>
@@ -732,8 +732,10 @@ function renderLanding(prefillPin = '', autoOpenTeacher = false) {
           </div>
         </div>
 
-        <button type="button" class="btn btn-ice btn-lg" id="tc-start-live">📱 Start Live Mobile Room (QR + PIN)</button>
-        <button type="button" class="btn btn-secondary btn-lg" id="tc-start-turn">🖥️ No Mobiles · Turn-Based Board</button>
+        <div class="form-row-2">
+          <button type="button" class="btn btn-ice btn-lg" id="tc-start-live">📱 Live Room (QR + PIN)</button>
+          <button type="button" class="btn btn-secondary btn-lg" id="tc-start-turn">🖥️ Turn-Based Board</button>
+        </div>
 
         <div class="card-compact" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
           <input id="tc-reconn-pin" class="ctrl mono" placeholder="Room PIN" maxlength="6" style="flex:1 1 110px; min-width:100px; text-align:center;" value="${escapeHtml(prefillPin)}" />
