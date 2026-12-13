@@ -667,7 +667,7 @@ function renderLanding(prefillPin = '', autoOpenTeacher = false) {
     </div>
 
     <div class="landing-hero">
-      <div class="eyebrow" style="justify-content:center; margin-bottom:4px;">❄️ 1º ESO → 1º Bachillerato · Zero-Login Classroom Portal</div>
+      <div class="eyebrow" style="justify-content:center; margin-bottom:4px;">❄️ 1º ESO → 1º Bachillerato</div>
       <h1>Polar English Christmas Hub</h1>
       <p style="color:var(--text-secondary); max-width:680px; margin:4px auto 0; font-size:0.94rem;">
         Play live from your phone with a <strong>QR &amp; PIN</strong> (name only!) or host on the classroom board in <strong>Turn-Based Mode</strong>.
