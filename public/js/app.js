@@ -671,19 +671,34 @@ function tryEnterFullscreen() {
   } catch (_) { }
 }
 
+let stayInSmallEmbed = false;
+
 function renderLanding(prefillPin = '', autoOpenTeacher = false) {
   const app = document.getElementById('app');
   if (!app) return;
   let chosenAvatar = state.student.avatar || '🦌';
   const embedded = isEmbeddedFrame();
-  const mobileBreakout = embedded && isMobileOrTablet();
+
+  if (embedded && isMobileOrTablet() && !stayInSmallEmbed && !autoOpenTeacher) {
+    app.innerHTML = `
+      <div class="card" style="text-align:center; max-width:440px; margin:8px auto; display:flex; flex-direction:column; gap:10px; padding:18px 16px;">
+        <div class="eyebrow" style="justify-content:center;">❄️ 1º ESO → 1º Bachillerato</div>
+        <h2 style="font-size:1.45rem; line-height:1.15;">Polar English Christmas Hub</h2>
+        <p style="color:var(--text-secondary); font-size:0.88rem; margin:0;">
+          Tap below to play full-screen on your phone or tablet.
+        </p>
+        <a class="btn btn-primary btn-lg" href="${escapeHtml(window.location.href)}" target="_blank" rel="noopener" style="width:100%; text-decoration:none;">⛶ Open Full Screen →</a>
+        <button type="button" class="btn btn-ghost btn-sm" id="ld-stay-inline" style="margin:0 auto;">Continue inside this box ↓</button>
+      </div>
+    `;
+    app.querySelector('#ld-stay-inline').onclick = () => {
+      stayInSmallEmbed = true;
+      renderLanding(prefillPin, autoOpenTeacher);
+    };
+    return;
+  }
 
   app.innerHTML = `
-    ${mobileBreakout ? `
-      <div style="margin-bottom:10px;">
-        <a class="btn btn-primary btn-lg" href="${escapeHtml(window.location.href)}" target="_blank" rel="noopener" style="width:100%; text-decoration:none;">⛶ Open Full Screen (Recommended on Mobile / Tablet) →</a>
-      </div>
-    ` : ''}
     <div style="display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-bottom:8px;">
       ${embedded ? `<a class="btn btn-ice btn-sm" href="${escapeHtml(window.location.href)}" target="_blank" rel="noopener" style="text-decoration:none;">⛶ Full Screen</a>` : ''}
       <button class="btn btn-secondary btn-sm" id="ld-theme">${state.theme === 'dark' ? '☀️ Light' : '🌌 Aurora'}</button>
