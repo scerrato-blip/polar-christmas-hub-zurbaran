@@ -147,7 +147,7 @@ async function startHostPolling() {
     } catch (err) {
       // keep polling quietly unless unauthorized
     }
-    state.host.pollTimer = setTimeout(tick, 1200);
+    state.host.pollTimer = setTimeout(tick, 1500);
   };
   tick();
 }
@@ -217,8 +217,8 @@ export function showQrModal() {
         <div style="font-weight:800; margin-bottom:8px;">Connected Students (<span id="qr-modal-count">${state.host.livePlayers.length}</span>)</div>
         <div class="players-wrap" id="qr-modal-players">
           ${state.host.livePlayers.length
-            ? state.host.livePlayers.map(p => `<span class="player-chip">${escapeHtml(p.avatar)} ${escapeHtml(p.name)}</span>`).join('')
-            : '<span style="color:var(--text-muted); font-size:0.9rem;">Waiting for students to scan or enter PIN...</span>'}
+      ? state.host.livePlayers.map(p => `<span class="player-chip">${escapeHtml(p.avatar)} ${escapeHtml(p.name)}</span>`).join('')
+      : '<span style="color:var(--text-muted); font-size:0.9rem;">Waiting for students to scan or enter PIN...</span>'}
         </div>
       </div>
     </div>
@@ -428,8 +428,8 @@ function renderHostTopbar() {
       <div class="topbar-left">
         <button class="pin-pill" id="tb-qr-btn" title="Show QR Code & Room PIN">
           ${state.host.pin
-            ? `<span>📱 PIN</span> <span class="pin-code">${escapeHtml(state.host.pin)}</span> <span style="opacity:.85;">(👥 <span id="topbar-player-count">${state.host.livePlayers.length}</span>)</span>`
-            : `<span>📱 Activate QR &amp; PIN</span>`}
+      ? `<span>📱 PIN</span> <span class="pin-code">${escapeHtml(state.host.pin)}</span> <span style="opacity:.85;">(👥 <span id="topbar-player-count">${state.host.livePlayers.length}</span>)</span>`
+      : `<span>📱 Activate QR &amp; PIN</span>`}
         </button>
 
         <select class="ctrl" id="tb-course" style="width:auto; padding:8px 12px; font-size:0.88rem;">

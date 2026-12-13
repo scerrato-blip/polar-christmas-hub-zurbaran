@@ -636,7 +636,7 @@ export function mountStudentClient(container, ctx) {
       }
     }
     if (!stopped) {
-      pollTimer = setTimeout(pollLoop, 1100);
+      pollTimer = setTimeout(pollLoop, 1500);
     }
   }
 
