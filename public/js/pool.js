@@ -169,13 +169,13 @@ export function buildRoscoSet(course, unitScope, includeChristmas = true) {
 }
 
 export function getShowdownPool(course, unitScope, includeChristmas = true, count = 10, categoryFilter = 'ALL') {
+  if (categoryFilter === 'CHRISTMAS') {
+    return getBalancedPool(CHRISTMAS_TRIVIA, course, unitScope, count, `sd:CHRISTMAS:${course}:${unitScope}`, q => q.id);
+  }
+
   const tabs = categoryFilter === 'ALL'
     ? Object.values(SHOWDOWN_BANKS).flat()
     : (SHOWDOWN_BANKS[categoryFilter] || []);
-
-  const all = includeChristmas && (categoryFilter === 'ALL' || categoryFilter === 'CHRISTMAS')
-    ? [...tabs, ...CHRISTMAS_TRIVIA]
-    : [...tabs];
 
   if (includeChristmas && categoryFilter === 'ALL') {
     const xmasCount = Math.max(2, Math.round(count * 0.3));
@@ -186,7 +186,7 @@ export function getShowdownPool(course, unitScope, includeChristmas = true, coun
     return shuffle([...xmasPicked, ...curPicked]);
   }
 
-  return getBalancedPool(all, course, unitScope, count, `sd:${categoryFilter}:${course}:${unitScope}`, q => q.id);
+  return getBalancedPool(tabs, course, unitScope, count, `sd:${categoryFilter}:${course}:${unitScope}`, q => q.id);
 }
 
 export function getPasapalabraMinis(course, unitScope) {

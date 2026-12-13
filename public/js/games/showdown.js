@@ -12,6 +12,22 @@ const CATEGORIES = [
   { id: 'DB_Collocations', label: '🤝 Collocations & Prepositions' }
 ];
 
+function formatPromptHtml(prompt) {
+  const raw = String(prompt || '');
+  const formatSegment = seg => {
+    const escaped = escapeHtml(seg.trim());
+    return escaped.replace(/\[([^\]]+)\]/g, '<span class="pill pill-crimson" style="padding:2px 8px; margin:0 2px;">$1</span>');
+  };
+  if (raw.includes('||')) {
+    const [first, second] = raw.split('||');
+    return `
+      <div style="font-size:0.86em; color:var(--text-secondary); margin-bottom:6px;">${formatSegment(first)}</div>
+      <div>→ ${formatSegment(second)}</div>
+    `;
+  }
+  return formatSegment(raw);
+}
+
 export function mountShowdown(container, ctx) {
   let category = 'ALL';
   let totalRounds = 10;
@@ -21,14 +37,20 @@ export function mountShowdown(container, ctx) {
   let timer = null;
   let timeLeft = 18;
   let revealed = false;
+  let roundId = '';
   let ansMap = new Map();
   let currentQ = null;
 
   function cleanup() {
     clearInterval(timer);
     timer = null;
+    if (typeof ctx.onAnswers === 'function') ctx.onAnswers(null);
   }
   ctx.setCleanup(cleanup);
+
+  const hasLivePhones = () => (typeof ctx.hasLivePhones === 'function'
+    ? ctx.hasLivePhones()
+    : (ctx.state.mode === 'live' && ctx.getPlayers().length > 0));
 
   function renderSetup() {
     cleanup();
@@ -67,6 +89,10 @@ export function mountShowdown(container, ctx) {
       category = container.querySelector('#sd-cat').value;
       totalRounds = Number(container.querySelector('#sd-count').value) || 10;
       questions = getShowdownPool(ctx.state.course, ctx.state.unitScope, ctx.state.includeChristmas, totalRounds, category);
+      if (!questions.length) {
+        ctx.toast('No questions found for this pack. Try Polar Grand Mix!');
+        return;
+      }
       qIdx = 0;
       turnIdx = 0;
       SFX.buzz();
@@ -92,9 +118,9 @@ export function mountShowdown(container, ctx) {
 
     const maxTime = 18;
     timeLeft = maxTime;
-    const roundId = `sd_${Date.now()}_${qIdx}`;
+    roundId = `sd_${Date.now()}_${qIdx}`;
 
-    if (ctx.state.mode === 'live') {
+    if (hasLivePhones()) {
       await ctx.syncMeta({
         phase: 'playing',
         gameId: 'showdown',
@@ -109,8 +135,8 @@ export function mountShowdown(container, ctx) {
         }
       });
 
-      ctx.onAnswers((answers) => {
-        if (revealed) return;
+      ctx.onAnswers((answers, _p, meta) => {
+        if (revealed || (meta && meta.roundId && meta.roundId !== roundId)) return;
         for (const a of answers) ansMap.set(a.playerId, a);
         const cntEl = container.querySelector('#sd-ans-cnt');
         const totalP = ctx.getPlayers().length;
@@ -128,7 +154,7 @@ export function mountShowdown(container, ctx) {
         if (timeLeft <= 0) revealLive();
       }, 1000);
     } else {
-      renderTurnBoard();
+      renderTurnBoard(ctx.state.mode === 'live');
     }
   }
 
@@ -147,7 +173,7 @@ export function mountShowdown(container, ctx) {
           </div>
         </div>
         <div class="timer-bar" style="margin-bottom:16px;"><div class="timer-fill" id="sd-tfill" style="width:${(timeLeft / maxTime) * 100}%;"></div></div>
-        <h2 class="big-prompt" style="margin-bottom:18px;">${escapeHtml(q.prompt)}</h2>
+        <div class="big-prompt" style="margin-bottom:18px;">${formatPromptHtml(q.prompt)}</div>
         <div class="choice-grid">
           ${q.options.map((opt, idx) => `
             <div class="choice-btn choice-${idx % 4}" style="cursor:default;">
@@ -239,7 +265,7 @@ export function mountShowdown(container, ctx) {
     }
   }
 
-  function renderTurnBoard() {
+  function renderTurnBoard(noPhonesNotice = false) {
     const players = ctx.getPlayers();
     const active = players[turnIdx % Math.max(1, players.length)];
     const q = currentQ;
@@ -247,13 +273,16 @@ export function mountShowdown(container, ctx) {
 
     container.innerHTML = `
       <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:14px;">
           <button class="btn btn-secondary btn-sm" id="sd-t-exit">← Hub</button>
           <span class="pill pill-gold">${active ? `${escapeHtml(active.avatar)} ${escapeHtml(active.name)}’s Turn` : 'Class'}</span>
-          <span class="pill mono">${qIdx + 1} / ${questions.length}</span>
+          <div style="display:flex; gap:6px; align-items:center;">
+            ${noPhonesNotice ? '<span class="pill" style="font-size:0.75rem;">0 phones · Board Play</span>' : ''}
+            <span class="pill mono">${qIdx + 1} / ${questions.length}</span>
+          </div>
         </div>
         <div class="eyebrow" style="margin-bottom:6px;">${q.isChristmas ? '🎄 ' : ''}${escapeHtml(q.category || 'Arena')}</div>
-        <h2 class="big-prompt" style="margin-bottom:18px;">${escapeHtml(q.prompt)}</h2>
+        <div class="big-prompt" style="margin-bottom:18px;">${formatPromptHtml(q.prompt)}</div>
         <div class="choice-grid">
           ${q.options.map((opt, idx) => `
             <button type="button" class="choice-btn choice-${idx % 4} sd-t-opt" data-idx="${idx}">
@@ -265,7 +294,7 @@ export function mountShowdown(container, ctx) {
       </div>
     `;
 
-    container.querySelector('#sd-t-exit').onclick = () => ctx.rerenderHub();
+    container.querySelector('#sd-t-exit').onclick = () => { cleanup(); ctx.rerenderHub(); };
     container.querySelectorAll('.sd-t-opt').forEach(btn => {
       btn.onclick = async () => {
         if (revealed) return;
@@ -279,9 +308,9 @@ export function mountShowdown(container, ctx) {
         if (ok && active) await ctx.awardPoints(active.id, 150, (active.streak || 0) + 1);
         const resEl = container.querySelector('#sd-t-res');
         resEl.innerHTML = `
-          <div class="card-compact" style="border-color:${ok ? 'var(--emerald)' : 'var(--danger)'}; display:flex; justify-content:space-between; align-items:center; gap:12px;">
+          <div class="card-compact" style="border-color:${ok ? 'var(--emerald)' : 'var(--danger)'}; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
             <div>
-              <strong>${ok ? '✅ +150 pts!' : `❌ Answer: ${escapeHtml(q.correct)}`}</strong>
+              <strong>${ok ? `✅ +${Math.round(150 * ctx.multiplier)} pts!` : `❌ Answer: ${escapeHtml(q.correct)}`}</strong>
               <div style="color:var(--text-secondary); font-size:0.9rem; margin-top:4px;">${escapeHtml(q.explanation || '')}</div>
             </div>
             <button class="btn btn-primary" id="sd-t-next">Next →</button>
@@ -296,6 +325,7 @@ export function mountShowdown(container, ctx) {
   }
 
   function renderSummary() {
+    cleanup();
     SFX.fanfare();
     const ranked = ctx.getPlayers().sort((a, b) => b.score - a.score).slice(0, 5);
     container.innerHTML = `

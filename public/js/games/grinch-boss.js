@@ -4,7 +4,10 @@ import { getShowdownPool, shuffle } from '../pool.js';
 
 export function mountGrinchBoss(container, ctx, onDone) {
   SFX.grinchAlarm();
-  const isLive = ctx.state.mode === 'live';
+  const isLive = typeof ctx.hasLivePhones === 'function'
+    ? ctx.hasLivePhones()
+    : (ctx.state.mode === 'live' && ctx.getPlayers().length > 0);
+
   const rawPool = getShowdownPool(ctx.state.course, ctx.state.unitScope, true, 16, 'ALL');
   const questions = rawPool.map(q => {
     const opts = shuffle([q.correct, ...(q.distractors || []).slice(0, 3)]);
@@ -23,6 +26,14 @@ export function mountGrinchBoss(container, ctx, onDone) {
     let ended = false;
     const hitMap = new Map();
     const roundId = `grinch_${Date.now()}`;
+    let timer = null;
+
+    const cleanupLive = () => {
+      clearInterval(timer);
+      timer = null;
+      if (typeof ctx.onAnswers === 'function') ctx.onAnswers(null);
+    };
+    ctx.setCleanup(cleanupLive);
 
     ctx.syncMeta({
       phase: 'grinch',
@@ -53,13 +64,13 @@ export function mountGrinchBoss(container, ctx, onDone) {
           <div id="gr-result" style="margin-top:18px;"></div>
         </div>
       `;
-      container.querySelector('#gr-exit').onclick = () => { clearInterval(timer); onDone(); };
+      container.querySelector('#gr-exit').onclick = () => { cleanupLive(); onDone(); };
     };
 
     const finishBoss = async (won) => {
       if (ended) return;
       ended = true;
-      clearInterval(timer);
+      cleanupLive();
       const nextScores = { ...ctx.state.scores };
       if (won) {
         SFX.fanfare();
@@ -80,8 +91,8 @@ export function mountGrinchBoss(container, ctx, onDone) {
       }
     };
 
-    ctx.onAnswers(async (answers) => {
-      if (ended) return;
+    ctx.onAnswers(async (answers, _p, meta) => {
+      if (ended || (meta && meta.roundId && meta.roundId !== roundId)) return;
       let total = 0;
       for (const a of answers) {
         if (a.type === 'grinch_hit') {
@@ -101,13 +112,12 @@ export function mountGrinchBoss(container, ctx, onDone) {
     });
 
     render();
-    const timer = setInterval(() => {
+    timer = setInterval(() => {
       timeLeft--;
       const tEl = container.querySelector('#gr-timer');
       if (tEl) tEl.textContent = `${Math.max(0, timeLeft)}s`;
       if (timeLeft <= 0) finishBoss(shield >= target);
     }, 1000);
-    ctx.setCleanup(() => clearInterval(timer));
     return;
   }
 

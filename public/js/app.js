@@ -62,7 +62,8 @@ const state = {
       { id: 't_3', name: 'Snow Elves', avatar: '🧝' }
     ],
     pollTimer: null,
-    answerListeners: [],
+    hubListener: null,
+    gameAnswerListener: null,
     latestAnswers: []
   },
   student: {
@@ -133,16 +134,14 @@ async function startHostPolling() {
     try {
       const res = await RoomAPI.hostPoll(state.host.pin, state.host.hostToken);
       state.host.livePlayers = res.players || [];
-      if (res.meta) {
-        state.host.scores = res.meta.scores || state.host.scores;
-        state.host.streaks = res.meta.streaks || state.host.streaks;
-        state.host.adventOpened = res.meta.adventOpened || state.host.adventOpened;
-      }
       state.host.latestAnswers = res.answers || [];
       (res.reactions || []).forEach(r => spawnReaction(r.emoji, r.name, r.nonce));
-      state.host.answerListeners.forEach(fn => {
-        try { fn(state.host.latestAnswers, state.host.livePlayers, res.meta); } catch (_) { }
-      });
+      if (state.host.phase === 'hub' && typeof state.host.hubListener === 'function') {
+        try { state.host.hubListener(state.host.latestAnswers, state.host.livePlayers, res.meta); } catch (_) { }
+      }
+      if (typeof state.host.gameAnswerListener === 'function') {
+        try { state.host.gameAnswerListener(state.host.latestAnswers, state.host.livePlayers, res.meta); } catch (_) { }
+      }
       const countEl = document.getElementById('topbar-player-count');
       if (countEl) countEl.textContent = String(state.host.livePlayers.length);
     } catch (err) {
@@ -153,8 +152,12 @@ async function startHostPolling() {
   tick();
 }
 
+export function hasLivePhones() {
+  return state.host.mode === 'live' && state.host.livePlayers.length > 0;
+}
+
 export function getHostPlayers() {
-  if (state.host.mode === 'live') {
+  if (state.host.mode === 'live' && state.host.livePlayers.length > 0) {
     return state.host.livePlayers.map(p => ({
       id: p.id,
       name: p.name,
@@ -499,7 +502,8 @@ function renderCurrentHostView() {
     activeGameCleanup();
     activeGameCleanup = null;
   }
-  state.host.answerListeners = [];
+  state.host.hubListener = null;
+  state.host.gameAnswerListener = null;
 
   app.innerHTML = `
     ${renderHostTopbar()}
@@ -511,13 +515,16 @@ function renderCurrentHostView() {
   const ctx = {
     state: state.host,
     getPlayers: getHostPlayers,
+    hasLivePhones,
     syncMeta: syncHostMeta,
     showQrModal,
     toast,
     setCleanup: fn => { activeGameCleanup = fn; },
-    onAnswers: fn => { state.host.answerListeners.push(fn); },
+    onHubPlayers: fn => { state.host.hubListener = fn; },
+    onAnswers: fn => { state.host.gameAnswerListener = fn; },
     getLatestAnswers: () => state.host.latestAnswers,
     rerenderHub: () => {
+      state.host.gameAnswerListener = null;
       state.host.phase = 'hub';
       state.host.gameId = null;
       state.host.multiplier = 1;

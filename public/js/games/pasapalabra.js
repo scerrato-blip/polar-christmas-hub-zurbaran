@@ -24,8 +24,9 @@ function renderRoscoSvg(rosco, activeIdx) {
     else if (item.status === 'wrong') { fill = '#e11d48'; stroke = '#fecdd3'; }
     else if (item.status === 'passed') { fill = '#f59e0b'; stroke = '#fde68a'; }
     const isCurrent = i === activeIdx;
+    const clickable = item.status === 'pending' || item.status === 'passed';
     return `
-      <g>
+      <g class="rosco-node" data-ridx="${i}" style="cursor:${clickable ? 'pointer' : 'default'};">
         <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${isCurrent ? 17 : 13.5}" fill="${fill}" stroke="${isCurrent ? '#fcd34d' : stroke}" stroke-width="${isCurrent ? 3.5 : 1.5}" />
         <text x="${x.toFixed(1)}" y="${(y + 4.5).toFixed(1)}" text-anchor="middle" fill="#fff" font-size="${isCurrent ? 13 : 11}" font-weight="800" font-family="Outfit, sans-serif">${item.letter}</text>
       </g>
@@ -36,7 +37,7 @@ function renderRoscoSvg(rosco, activeIdx) {
 }
 
 export function mountPasapalabra(container, ctx) {
-  let submode = ctx.state.mode === 'live' ? 'mass' : 'turn'; // 'mass' | 'buzzer' | 'turn'
+  let submode = 'turn'; // 'mass' | 'buzzer' | 'turn'
   let warmupType = 'none'; // 'none' | 'lapista'
   let rosco = [];
   let activeIdx = 0;
@@ -51,12 +52,17 @@ export function mountPasapalabra(container, ctx) {
   function cleanup() {
     clearInterval(timer);
     timer = null;
+    if (typeof ctx.onAnswers === 'function') ctx.onAnswers(null);
   }
   ctx.setCleanup(cleanup);
 
+  const hasLivePhones = () => (typeof ctx.hasLivePhones === 'function'
+    ? ctx.hasLivePhones()
+    : (ctx.state.mode === 'live' && ctx.getPlayers().length > 0));
+
   function renderSetup() {
     cleanup();
-    const isLive = ctx.state.mode === 'live';
+    const isLive = hasLivePhones();
     container.innerHTML = `
       <div class="card" style="max-width:760px; margin:0 auto;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
@@ -114,6 +120,7 @@ export function mountPasapalabra(container, ctx) {
     if (!challenge) { startRoscoLetter(); return; }
     let clueStep = 1;
     const renderWarm = () => {
+      const players = ctx.getPlayers();
       container.innerHTML = `
         <div class="card" style="max-width:760px; margin:0 auto;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
@@ -139,12 +146,28 @@ export function mountPasapalabra(container, ctx) {
       if (moreBtn) moreBtn.onclick = () => { clueStep++; renderWarm(); };
       container.querySelector('#lp-reveal').onclick = () => {
         SFX.correct();
+        SFX.speakUK(challenge.answer);
         container.querySelector('#lp-ans').innerHTML = `
-          <div class="card-compact" style="border-color:var(--emerald); display:flex; justify-content:space-between; align-items:center;">
-            <strong style="font-size:1.3rem; color:var(--gold);">✅ ${escapeHtml(challenge.answer)}</strong>
-            <button class="btn btn-primary" id="lp-go">Launch Final Rosco A–Z →</button>
+          <div class="card-compact" style="border-color:var(--emerald);">
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+              <strong style="font-size:1.3rem; color:var(--gold);">✅ ${escapeHtml(challenge.answer)}</strong>
+              <button class="btn btn-primary" id="lp-go">Launch Final Rosco A–Z →</button>
+            </div>
+            ${players.length ? `
+              <div style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:6px;">Award +200 bonus pts to winner (optional):</div>
+              <div class="players-wrap">
+                ${players.slice(0, 8).map(p => `<button type="button" class="btn btn-secondary btn-sm lp-award" data-id="${escapeHtml(p.id)}">+200 ${escapeHtml(p.avatar)} ${escapeHtml(p.name)}</button>`).join('')}
+              </div>
+            ` : ''}
           </div>
         `;
+        container.querySelectorAll('.lp-award').forEach(b => {
+          b.onclick = async () => {
+            await ctx.awardPoints(b.dataset.id, 200);
+            b.disabled = true;
+            b.textContent = '✓ +200';
+          };
+        });
         container.querySelector('#lp-go').onclick = startRoscoLetter;
       };
     };
@@ -173,12 +196,16 @@ export function mountPasapalabra(container, ctx) {
     buzzedPlayer = null;
     massAnswers = new Map();
     revealed = false;
+    timeLeft = 18;
     roundId = `pp_${Date.now()}_${activeIdx}`;
+
+    const isLive = hasLivePhones();
+    if (!isLive) submode = 'turn';
 
     const players = ctx.getPlayers();
     const activeTeam = players[teamIdx % Math.max(1, players.length)];
 
-    if (ctx.state.mode === 'live') {
+    if (isLive) {
       await ctx.syncMeta({
         phase: 'playing',
         gameId: 'pasapalabra',
@@ -192,8 +219,8 @@ export function mountPasapalabra(container, ctx) {
         }
       });
 
-      ctx.onAnswers((answers) => {
-        if (revealed) return;
+      ctx.onAnswers((answers, _p, meta) => {
+        if (revealed || (meta && meta.roundId && meta.roundId !== roundId)) return;
         if (submode === 'mass') {
           for (const a of answers) massAnswers.set(a.playerId, a);
           const cnt = container.querySelector('#pp-mass-cnt');
@@ -215,8 +242,7 @@ export function mountPasapalabra(container, ctx) {
 
     renderRoscoBoard(item, activeTeam);
 
-    if (ctx.state.mode === 'live' && submode === 'mass') {
-      timeLeft = 18;
+    if (isLive && submode === 'mass') {
       timer = setInterval(() => {
         timeLeft--;
         const tEl = container.querySelector('#pp-timer');
@@ -279,11 +305,12 @@ export function mountPasapalabra(container, ctx) {
               </div>
             ` : ''}
 
-            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;" id="pp-judge-row">
               <button class="btn btn-ice" id="pp-mark-ok">✓ Correct</button>
               <button class="btn btn-gold" id="pp-mark-pass">↻ Pass</button>
               <button class="btn btn-primary" id="pp-mark-bad">✗ Wrong</button>
             </div>
+            <div id="pp-turn-feedback"></div>
             <div class="card-compact" style="font-size:0.85rem; color:var(--text-muted);">
               Teacher Peek (Answer): <strong style="filter:blur(4px); cursor:pointer;" title="Click to unblur" onclick="this.style.filter='none'">${escapeHtml(item.answer)}</strong>
             </div>
@@ -295,24 +322,62 @@ export function mountPasapalabra(container, ctx) {
     container.querySelector('#pp-exit').onclick = () => { cleanup(); ctx.rerenderHub(); };
     container.querySelector('#pp-speak').onclick = () => SFX.speakUK(item.clue);
 
+    container.querySelectorAll('.rosco-node').forEach(node => {
+      node.onclick = () => {
+        const idx = Number(node.dataset.ridx);
+        const st = rosco[idx]?.status;
+        if (st === 'pending' || st === 'passed') {
+          activeIdx = idx;
+          startRoscoLetter();
+        }
+      };
+    });
+
     if (submode === 'mass') {
       container.querySelector('#pp-mass-rev').onclick = () => revealMassLetter();
     } else {
       const judge = async (status) => {
+        if (revealed) return;
+        revealed = true;
         item.status = status;
         const targetId = buzzedPlayer?.playerId || activeTeam?.id;
+
         if (status === 'correct') {
           SFX.correct();
           if (targetId) await ctx.awardPoints(targetId, 160);
-        } else if (status === 'wrong') {
-          SFX.wrong();
-          teamIdx++;
-        } else {
+          activeIdx = (activeIdx + 1) % rosco.length;
+          startRoscoLetter();
+          return;
+        }
+        if (status === 'passed') {
           SFX.tick();
           teamIdx++;
+          activeIdx = (activeIdx + 1) % rosco.length;
+          startRoscoLetter();
+          return;
         }
-        activeIdx = (activeIdx + 1) % rosco.length;
-        startRoscoLetter();
+
+        // Wrong: show the actual answer before moving on!
+        SFX.wrong();
+        SFX.speakUK(item.answer);
+        teamIdx++;
+        container.querySelectorAll('#pp-judge-row button, #pp-turn-in, #pp-turn-check').forEach(el => { el.disabled = true; });
+        const fb = container.querySelector('#pp-turn-feedback');
+        if (fb) {
+          fb.innerHTML = `
+            <div class="card-compact" style="border-color:var(--danger); display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+              <div>❌ Answer was: <strong style="color:var(--gold); font-size:1.1rem;">${escapeHtml(item.answer)}</strong></div>
+              <button class="btn btn-primary btn-sm" id="pp-wrong-next">Next Letter →</button>
+            </div>
+          `;
+          fb.querySelector('#pp-wrong-next').onclick = () => {
+            activeIdx = (activeIdx + 1) % rosco.length;
+            startRoscoLetter();
+          };
+        } else {
+          activeIdx = (activeIdx + 1) % rosco.length;
+          startRoscoLetter();
+        }
       };
 
       container.querySelector('#pp-mark-ok').onclick = () => judge('correct');
@@ -320,13 +385,16 @@ export function mountPasapalabra(container, ctx) {
       container.querySelector('#pp-mark-bad').onclick = () => judge('wrong');
 
       const tCheck = container.querySelector('#pp-turn-check');
-      if (tCheck) {
-        tCheck.onclick = () => {
-          const val = container.querySelector('#pp-turn-in').value;
+      const tInput = container.querySelector('#pp-turn-in');
+      if (tCheck && tInput) {
+        const submitTyped = () => {
+          const val = tInput.value;
           if (!val.trim()) return;
           const ok = normAns(val) === normAns(item.answer);
           judge(ok ? 'correct' : 'wrong');
         };
+        tCheck.onclick = submitTyped;
+        tInput.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); submitTyped(); } };
       }
     }
   }
@@ -380,6 +448,7 @@ export function mountPasapalabra(container, ctx) {
   }
 
   function renderSummary() {
+    cleanup();
     SFX.fanfare();
     const okCount = rosco.filter(x => x.status === 'correct').length;
     const ranked = ctx.getPlayers().sort((a, b) => b.score - a.score).slice(0, 5);

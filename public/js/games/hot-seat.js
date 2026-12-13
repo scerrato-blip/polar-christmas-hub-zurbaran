@@ -10,8 +10,11 @@ export function mountHotSeat(container, ctx) {
   let turnIdx = 0;
   let timer = null;
   let timeLeft = 60;
+  let started = false;
   let paused = false;
+  let ended = false;
   let roundScore = 0;
+  let roundId = '';
   let keyHandler = null;
   let lastTabooBuzz = 0;
 
@@ -22,8 +25,13 @@ export function mountHotSeat(container, ctx) {
       window.removeEventListener('keydown', keyHandler);
       keyHandler = null;
     }
+    if (typeof ctx.onAnswers === 'function') ctx.onAnswers(null);
   }
   ctx.setCleanup(cleanup);
+
+  const hasLivePhones = () => (typeof ctx.hasLivePhones === 'function'
+    ? ctx.hasLivePhones()
+    : (ctx.state.mode === 'live' && ctx.getPlayers().length > 0));
 
   function renderSetup() {
     cleanup();
@@ -37,7 +45,7 @@ export function mountHotSeat(container, ctx) {
         <span class="eyebrow">🔥 Hot Seat · Taboo Blizzard</span>
         <h2 style="margin:6px 0 8px;">Group Definition Sprint</h2>
         <p style="color:var(--text-secondary); margin-bottom:18px;">
-          ${ctx.state.mode === 'live'
+          ${hasLivePhones()
             ? 'One student sits in the Hot Seat (their phone hides the word!). Everyone else sees the target + forbidden Taboo words on their phones and describes it in English!'
             : 'One teammate faces away from the board while teammates describe the word without saying the forbidden words!'}
         </p>
@@ -70,7 +78,7 @@ export function mountHotSeat(container, ctx) {
       deck = shuffle(eligible);
       deckIdx = 0;
       turnIdx = 0;
-      startRound();
+      prepareRound();
     };
   }
 
@@ -81,10 +89,12 @@ export function mountHotSeat(container, ctx) {
 
   async function pushLiveCard(guesser) {
     const card = currentCard();
+    roundId = `hs_${Date.now()}_${deckIdx}`;
     await ctx.syncMeta({
       phase: 'playing',
       gameId: 'hotseat',
-      roundId: `hs_${Date.now()}_${deckIdx}`,
+      roundId,
+      secretTargetId: null,
       secretExcludeId: guesser.id,
       secretPayload: {
         word: card.word,
@@ -99,23 +109,54 @@ export function mountHotSeat(container, ctx) {
     });
   }
 
-  async function startRound() {
+  async function prepareRound() {
     cleanup();
     const players = ctx.getPlayers();
-    if (!players.length) {
-      ctx.toast('Wait for students or add teams first!');
-      ctx.rerenderHub();
-      return;
-    }
-    const active = players[turnIdx % players.length];
+    const active = players[turnIdx % Math.max(1, players.length)] || { id: 't_1', name: 'Player', avatar: '🔥' };
     timeLeft = roundDuration;
+    started = false;
     paused = false;
+    ended = false;
     roundScore = 0;
     lastTabooBuzz = 0;
 
-    if (ctx.state.mode === 'live') {
+    if (hasLivePhones()) {
+      await ctx.syncMeta({
+        phase: 'playing',
+        gameId: 'hotseat',
+        roundId: `hs_ready_${Date.now()}`,
+        secretTargetId: null,
+        secretExcludeId: null,
+        secretPayload: null,
+        roundData: { title: `${active.name} is getting into the Hot Seat...`, subtitle: 'Get ready to describe!', reveal: false }
+      });
+    }
+
+    renderActiveStage(active);
+
+    keyHandler = (e) => {
+      if (!started || ended) return;
+      if (e.key && e.key.toLowerCase() === 'p') {
+        paused = !paused;
+        renderActiveStage(active);
+        return;
+      }
+      if (paused) return;
+      if (e.code === 'Space') { e.preventDefault(); markCorrect(active); }
+      else if (e.code === 'ArrowRight') { e.preventDefault(); passCard(active); }
+    };
+    window.addEventListener('keydown', keyHandler);
+  }
+
+  async function beginClock(active) {
+    if (started || ended) return;
+    started = true;
+    SFX.buzz();
+
+    if (hasLivePhones()) {
       await pushLiveCard(active);
-      ctx.onAnswers((answers) => {
+      ctx.onAnswers((answers, _p, meta) => {
+        if (!started || ended || (meta && meta.roundId && meta.roundId !== roundId)) return;
         const buzzes = answers.filter(a => a.type === 'taboo_buzz' && Number(a.value) > lastTabooBuzz);
         if (buzzes.length) {
           lastTabooBuzz = Math.max(...buzzes.map(b => Number(b.value)));
@@ -126,59 +167,55 @@ export function mountHotSeat(container, ctx) {
     }
 
     renderActiveStage(active);
-
     timer = setInterval(() => {
       if (paused) return;
       timeLeft--;
       const tEl = container.querySelector('#hs-timer');
       if (tEl) tEl.textContent = `${Math.max(0, timeLeft)}s`;
       if (timeLeft <= 0) {
+        ended = true;
         cleanup();
         SFX.fanfare();
         renderRoundEnd(active);
       }
     }, 1000);
-
-    keyHandler = (e) => {
-      if (e.code === 'Space') { e.preventDefault(); markCorrect(active); }
-      else if (e.code === 'ArrowRight') { e.preventDefault(); passCard(active); }
-      else if (e.key && e.key.toLowerCase() === 'p') { paused = !paused; renderActiveStage(active); }
-    };
-    window.addEventListener('keydown', keyHandler);
   }
 
   async function markCorrect(active) {
+    if (!started || ended) return;
     SFX.correct();
     roundScore += Math.round(120 * ctx.multiplier);
     await ctx.awardPoints(active.id, 120);
     deckIdx++;
-    if (ctx.state.mode === 'live') await pushLiveCard(active);
+    if (hasLivePhones()) await pushLiveCard(active);
     renderActiveStage(active);
   }
 
   async function passCard(active) {
+    if (!started || ended) return;
     SFX.tick();
     deckIdx++;
-    if (ctx.state.mode === 'live') await pushLiveCard(active);
+    if (hasLivePhones()) await pushLiveCard(active);
     renderActiveStage(active);
   }
 
   async function tabooPenalty(active) {
+    if (!started || ended) return;
     SFX.wrong();
     roundScore = Math.max(0, roundScore - 50);
     await ctx.awardPoints(active.id, -50);
     deckIdx++;
-    if (ctx.state.mode === 'live') await pushLiveCard(active);
+    if (hasLivePhones()) await pushLiveCard(active);
     renderActiveStage(active);
   }
 
   function renderActiveStage(active) {
-    const isLive = ctx.state.mode === 'live';
+    const isLive = hasLivePhones();
     const card = currentCard();
 
     container.innerHTML = `
       <div class="card" style="max-width:860px; margin:0 auto;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:14px;">
           <button class="btn btn-secondary btn-sm" id="hs-exit">← Hub</button>
           <span class="pill pill-gold">🔥 Hot Seat: ${escapeHtml(active.avatar)} ${escapeHtml(active.name)}</span>
           <div style="display:flex; gap:8px; align-items:center;">
@@ -187,7 +224,16 @@ export function mountHotSeat(container, ctx) {
           </div>
         </div>
 
-        ${isLive ? `
+        ${!started ? `
+          <div class="card-compact" style="text-align:center; padding:26px; border-color:var(--gold); margin-bottom:16px;">
+            <div style="font-size:2.4rem;">🪑🔥</div>
+            <h2 style="margin:8px 0;">${escapeHtml(active.avatar)} ${escapeHtml(active.name)} — Turn Away From the Board!</h2>
+            <p style="color:var(--text-secondary); margin:6px 0 16px;">
+              Make sure the guesser cannot see ${isLive ? 'classmates’ phones' : 'the screen'}, then press Start!
+            </p>
+            <button class="btn btn-primary btn-xl" id="hs-start-clock">▶ Start ${roundDuration}s Round!</button>
+          </div>
+        ` : isLive ? `
           <div class="card-compact" style="text-align:center; padding:28px; border-color:var(--aurora); margin-bottom:16px;">
             <div class="eyebrow" style="justify-content:center;">📱 Card Sent to Classmates’ Phones!</div>
             <h2 style="margin:10px 0;">${escapeHtml(active.name)} is guessing!</h2>
@@ -195,7 +241,7 @@ export function mountHotSeat(container, ctx) {
           </div>
         ` : `
           <div class="card-compact" style="text-align:center; padding:24px; border-color:var(--gold); margin-bottom:16px;">
-            <div style="font-size:0.8rem; color:var(--text-muted); font-weight:800;">GUSSER MUST FACE AWAY FROM BOARD</div>
+            <div style="font-size:0.8rem; color:var(--text-muted); font-weight:800;">GUESSER MUST FACE AWAY FROM BOARD</div>
             <div class="font-display" style="font-size:2.7rem; font-weight:900; color:var(--gold); margin:8px 0;">${escapeHtml(card.word)}</div>
             <div style="color:var(--text-secondary); margin-bottom:10px;">${escapeHtml(card.enDef)}</div>
             ${tabooEnabled && card.taboo?.length ? `
@@ -206,26 +252,40 @@ export function mountHotSeat(container, ctx) {
           </div>
         `}
 
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
-          <button class="btn btn-ice btn-lg" id="hs-ok">✓ Guessed! (+120)</button>
-          <button class="btn btn-secondary btn-lg" id="hs-pass">→ Pass Word</button>
-          <button class="btn btn-primary btn-lg" id="hs-taboo-pen">🚨 Taboo (-50)</button>
-          <button class="btn btn-gold btn-lg" id="hs-pause">${paused ? '▶ Resume' : '⏸ Pause'}</button>
-        </div>
-        <div style="color:var(--text-muted); font-size:0.82rem; margin-top:10px; text-align:center;">
-          Shortcuts: <span class="mono">Space</span> = Guessed · <span class="mono">→</span> = Pass · <span class="mono">P</span> = Pause
-        </div>
+        ${started ? `
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:10px;">
+            <button class="btn btn-ice btn-lg" id="hs-ok" ${paused ? 'disabled' : ''}>✓ Guessed! (+120)</button>
+            <button class="btn btn-secondary btn-lg" id="hs-pass" ${paused ? 'disabled' : ''}>→ Pass Word</button>
+            <button class="btn btn-primary btn-lg" id="hs-taboo-pen" ${paused ? 'disabled' : ''}>🚨 Taboo (-50)</button>
+            <button class="btn btn-gold btn-lg" id="hs-pause">${paused ? '▶ Resume' : '⏸ Pause'}</button>
+          </div>
+          <div style="color:var(--text-muted); font-size:0.82rem; margin-top:10px; text-align:center;">
+            Shortcuts: <span class="mono">Space</span> = Guessed · <span class="mono">→</span> = Pass · <span class="mono">P</span> = Pause
+          </div>
+        ` : ''}
       </div>
     `;
 
     container.querySelector('#hs-exit').onclick = () => { cleanup(); ctx.rerenderHub(); };
-    container.querySelector('#hs-ok').onclick = () => markCorrect(active);
-    container.querySelector('#hs-pass').onclick = () => passCard(active);
-    container.querySelector('#hs-taboo-pen').onclick = () => tabooPenalty(active);
-    container.querySelector('#hs-pause').onclick = () => { paused = !paused; renderActiveStage(active); };
+    const startClockBtn = container.querySelector('#hs-start-clock');
+    if (startClockBtn) startClockBtn.onclick = () => beginClock(active);
+
+    if (started) {
+      container.querySelector('#hs-ok').onclick = () => markCorrect(active);
+      container.querySelector('#hs-pass').onclick = () => passCard(active);
+      container.querySelector('#hs-taboo-pen').onclick = () => tabooPenalty(active);
+      container.querySelector('#hs-pause').onclick = () => { paused = !paused; renderActiveStage(active); };
+    }
   }
 
-  function renderRoundEnd(active) {
+  async function renderRoundEnd(active) {
+    if (hasLivePhones()) {
+      await ctx.syncMeta({
+        secretPayload: null,
+        secretExcludeId: null,
+        roundData: { title: `${active.name} scored +${roundScore} pts!`, subtitle: 'Get ready for the next guesser...', reveal: true }
+      });
+    }
     container.innerHTML = `
       <div class="card" style="text-align:center; max-width:580px; margin:0 auto;">
         <span class="eyebrow">🔥 Time’s Up!</span>
@@ -239,7 +299,8 @@ export function mountHotSeat(container, ctx) {
     container.querySelector('#hs-end-hub').onclick = () => ctx.rerenderHub();
     container.querySelector('#hs-next-player').onclick = () => {
       turnIdx++;
-      startRound();
+      deckIdx++;
+      prepareRound();
     };
   }
 

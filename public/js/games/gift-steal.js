@@ -5,7 +5,7 @@ import { shuffle } from '../pool.js';
 const GIFT_EFFECTS = [
   { id: 'bonus250', emoji: '🎁', label: '+250 Bonus Points!', apply: (id, scores) => { scores[id] = (scores[id] || 0) + 250; } },
   { id: 'bonus150', emoji: '⭐', label: '+150 Star Points!', apply: (id, scores) => { scores[id] = (scores[id] || 0) + 150; } },
-  { id: 'double', emoji: '✨', label: 'x1.5 Score Boost!', apply: (id, scores) => { scores[id] = Math.round((scores[id] || 0) * 1.25) + 100; } },
+  { id: 'double', emoji: '✨', label: 'x1.25 + 100 Score Boost!', apply: (id, scores) => { scores[id] = Math.round((scores[id] || 0) * 1.25) + 100; } },
   {
     id: 'steal',
     emoji: '🏴‍☠️',
@@ -46,12 +46,23 @@ export async function mountGiftSteal(container, ctx, winnerIds = [], onDone) {
   const eligible = winnerIds.length ? winnerIds : players.map(p => p.id);
   const boxes = shuffle(GIFT_EFFECTS).slice(0, 3);
   const roundId = `gift_${Date.now()}`;
-  const isLive = ctx.state.mode === 'live';
+  const isLive = typeof ctx.hasLivePhones === 'function'
+    ? ctx.hasLivePhones()
+    : (ctx.state.mode === 'live' && players.length > 0);
 
   if (isLive) {
     let timeLeft = 10;
+    let done = false;
     const processed = new Set();
     const logs = [];
+    let timer = null;
+
+    const cleanupGift = () => {
+      clearInterval(timer);
+      timer = null;
+      if (typeof ctx.onAnswers === 'function') ctx.onAnswers(null);
+    };
+    ctx.setCleanup(cleanupGift);
 
     await ctx.syncMeta({
       phase: 'gift',
@@ -62,6 +73,13 @@ export async function mountGiftSteal(container, ctx, winnerIds = [], onDone) {
         reveal: false
       }
     });
+
+    const finish = () => {
+      if (done) return;
+      done = true;
+      cleanupGift();
+      onDone();
+    };
 
     const renderLive = () => {
       container.innerHTML = `
@@ -83,15 +101,11 @@ export async function mountGiftSteal(container, ctx, winnerIds = [], onDone) {
           <button class="btn btn-primary btn-lg" id="gs-done">Continue Game →</button>
         </div>
       `;
-      container.querySelector('#gs-done').onclick = () => finish();
+      container.querySelector('#gs-done').onclick = finish;
     };
 
-    const finish = () => {
-      clearInterval(timer);
-      onDone();
-    };
-
-    ctx.onAnswers(async (answers) => {
+    ctx.onAnswers(async (answers, _p, meta) => {
+      if (done || (meta && meta.roundId && meta.roundId !== roundId)) return;
       let changed = false;
       const nextScores = { ...ctx.state.scores };
       const nextSnow = { ...(ctx.state.snowballed || {}) };
@@ -113,7 +127,7 @@ export async function mountGiftSteal(container, ctx, winnerIds = [], onDone) {
     });
 
     renderLive();
-    const timer = setInterval(() => {
+    timer = setInterval(() => {
       timeLeft--;
       const tEl = container.querySelector('.mono');
       if (tEl) tEl.textContent = `${Math.max(0, timeLeft)}s`;

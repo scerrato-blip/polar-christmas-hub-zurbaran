@@ -330,9 +330,9 @@ export function renderHostHub(container, ctx) {
   });
 
   // Live refresh of lobby standings while on Hub
-  if (ctx.state.mode === 'live') {
+  if (ctx.state.mode === 'live' && typeof ctx.onHubPlayers === 'function') {
     let lastSig = '';
-    ctx.onAnswers((_ans, players) => {
+    ctx.onHubPlayers((_ans, players) => {
       const sig = players.map(p => `${p.id}:${ctx.state.scores[p.id] || 0}`).join('|');
       if (sig === lastSig) return;
       lastSig = sig;

@@ -100,6 +100,7 @@ function sanitizeRoundData(roundData) {
   const clone = { ...roundData };
   if (!clone.reveal) {
     delete clone.correctAnswer;
+    delete clone.correctIdx;
     delete clone.expected;
     delete clone.accepted;
     delete clone.secretWord;

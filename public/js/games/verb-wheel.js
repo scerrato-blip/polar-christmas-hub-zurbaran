@@ -4,15 +4,55 @@ import { getVerbsPool, getVocabPool, getAllEligibleVerbs, getAllEligibleVocab, s
 
 const SLICE_COLORS = ['#0c4a6e', '#164e63', '#1e3a8a', '#312e81', '#0f766e', '#9f1239'];
 
+function buildWheelVerbDistractors(item, pool) {
+  const correct = `${item.past} / ${item.participle}`;
+  const base = String(item.base || '').toLowerCase().trim();
+  const regEd = base.endsWith('e') ? `${base}d` : `${base}ed`;
+
+  const candidates = [
+    `${item.participle} / ${item.past}`,
+    `${regEd} / ${regEd}`,
+    `${item.past} / ${regEd}`,
+    `${regEd} / ${item.participle}`,
+    `${base} / ${item.participle}`,
+    `${item.past} / ${base}`
+  ];
+
+  const decoys = [];
+  const seen = new Set([correct.toLowerCase()]);
+  for (const cand of candidates) {
+    const lc = cand.toLowerCase();
+    if (!seen.has(lc)) {
+      seen.add(lc);
+      decoys.push(cand);
+    }
+    if (decoys.length >= 3) break;
+  }
+
+  if (decoys.length < 3) {
+    for (const v of shuffle(pool.filter(x => x.base !== item.base))) {
+      const pair = `${v.past} / ${v.participle}`;
+      if (!seen.has(pair.toLowerCase())) {
+        seen.add(pair.toLowerCase());
+        decoys.push(pair);
+      }
+      if (decoys.length >= 3) break;
+    }
+  }
+  return decoys.slice(0, 3);
+}
+
 export function mountVerbWheel(container, ctx) {
   let contentMode = 'verbs'; // 'verbs' | 'vocab'
   let wheelItems = [];
   let rotation = 0;
   let spinning = false;
+  let awaitingAnswer = false;
   let animId = null;
   let timer = null;
   let turnIdx = 0;
   let spinCount = 0;
+  let roundId = '';
   let ansMap = new Map();
   let revealed = false;
 
@@ -20,8 +60,13 @@ export function mountVerbWheel(container, ctx) {
     cancelAnimationFrame(animId);
     clearInterval(timer);
     timer = null;
+    if (typeof ctx.onAnswers === 'function') ctx.onAnswers(null);
   }
   ctx.setCleanup(cleanup);
+
+  const hasLivePhones = () => (typeof ctx.hasLivePhones === 'function'
+    ? ctx.hasLivePhones()
+    : (ctx.state.mode === 'live' && ctx.getPlayers().length > 0));
 
   function renderSetup() {
     cleanup();
@@ -34,7 +79,7 @@ export function mountVerbWheel(container, ctx) {
         <span class="eyebrow">🎡 Polar Roulette</span>
         <h2 style="margin:6px 0 8px;">Spin the Wheel of Verbs &amp; Lexis!</h2>
         <p style="color:var(--text-secondary); margin-bottom:18px;">
-          ${ctx.state.mode === 'live'
+          ${hasLivePhones()
             ? 'Spin the wheel on the board — as soon as it lands, every student races to answer on their phone!'
             : 'Teams take turns spinning the Polar Roulette and solving the landed verb or vocabulary item.'}
         </p>
@@ -58,6 +103,7 @@ export function mountVerbWheel(container, ctx) {
         : getVocabPool(ctx.state.course, ctx.state.unitScope, ctx.state.includeChristmas, 12);
       spinCount = 0;
       turnIdx = 0;
+      awaitingAnswer = false;
       renderWheelStage();
     };
   }
@@ -101,7 +147,6 @@ export function mountVerbWheel(container, ctx) {
       g.restore();
     }
 
-    // Center hub
     g.beginPath();
     g.arc(cx, cy, 26, 0, Math.PI * 2);
     g.fillStyle = '#fcd34d';
@@ -110,7 +155,6 @@ export function mountVerbWheel(container, ctx) {
     g.strokeStyle = '#ffffff';
     g.stroke();
 
-    // Pointer at top (12 o'clock)
     g.beginPath();
     g.moveTo(cx - 14, 4);
     g.lineTo(cx + 14, 4);
@@ -126,21 +170,33 @@ export function mountVerbWheel(container, ctx) {
   function getLandedIndex() {
     const n = wheelItems.length;
     const arc = (Math.PI * 2) / n;
-    // Pointer is at -PI/2
     const rel = (((-Math.PI / 2 - rotation) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
     return Math.floor(rel / arc) % n;
   }
 
+  function updateTurnPill() {
+    const pill = container.querySelector('#vw-turn-pill');
+    if (!pill) return;
+    if (hasLivePhones()) {
+      pill.textContent = '📱 Live Wheel Challenge';
+      return;
+    }
+    const players = ctx.getPlayers();
+    const active = players[turnIdx % Math.max(1, players.length)];
+    pill.textContent = `Turn: ${active ? `${active.avatar} ${active.name}` : 'Class'}`;
+  }
+
   function renderWheelStage() {
     cleanup();
+    awaitingAnswer = false;
     const players = ctx.getPlayers();
     const active = players[turnIdx % Math.max(1, players.length)];
     container.innerHTML = `
       <div class="stage-grid">
         <div class="card" style="text-align:center;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:6px;">
             <button class="btn btn-secondary btn-sm" id="vw-exit">← Hub</button>
-            <span class="pill pill-gold">${ctx.state.mode === 'live' ? '📱 Live Wheel Challenge' : `Turn: ${active ? `${escapeHtml(active.avatar)} ${escapeHtml(active.name)}` : 'Class'}`}</span>
+            <span class="pill pill-gold" id="vw-turn-pill">${hasLivePhones() ? '📱 Live Wheel Challenge' : `Turn: ${active ? `${escapeHtml(active.avatar)} ${escapeHtml(active.name)}` : 'Class'}`}</span>
             <button class="btn btn-ice btn-sm" id="vw-reload">↻ New Slices</button>
           </div>
           <canvas id="vw-canvas" style="width:min(310px, 46vh, 84vw); height:min(310px, 46vh, 84vw); display:block; margin:0 auto;"></canvas>
@@ -156,20 +212,25 @@ export function mountVerbWheel(container, ctx) {
     `;
 
     const canvas = container.querySelector('#vw-canvas');
+    const spinBtn = container.querySelector('#vw-spin');
     drawWheel(canvas);
 
     container.querySelector('#vw-exit').onclick = () => { cleanup(); ctx.rerenderHub(); };
     container.querySelector('#vw-reload').onclick = () => {
-      if (spinning) return;
+      if (spinning || awaitingAnswer) return;
       wheelItems = contentMode === 'verbs'
         ? getVerbsPool(ctx.state.course, ctx.state.unitScope, 12)
         : getVocabPool(ctx.state.course, ctx.state.unitScope, ctx.state.includeChristmas, 12);
       drawWheel(canvas);
     };
 
-    container.querySelector('#vw-spin').onclick = () => {
-      if (spinning) return;
+    spinBtn.onclick = () => {
+      if (spinning || awaitingAnswer) return;
       spinning = true;
+      spinBtn.disabled = true;
+      const currentPlayers = ctx.getPlayers();
+      const currentActive = currentPlayers[turnIdx % Math.max(1, currentPlayers.length)];
+
       let vel = 0.28 + Math.random() * 0.16;
       let lastSlice = getLandedIndex();
 
@@ -189,7 +250,7 @@ export function mountVerbWheel(container, ctx) {
           spinCount++;
           const landed = wheelItems[getLandedIndex()];
           SFX.buzz();
-          launchLandedChallenge(landed, active);
+          launchLandedChallenge(landed, currentActive);
         }
       };
       animId = requestAnimationFrame(step);
@@ -200,9 +261,7 @@ export function mountVerbWheel(container, ctx) {
     if (contentMode === 'verbs') {
       const pool = getAllEligibleVerbs(ctx.state.course, ctx.state.unitScope);
       const correct = `${item.past} / ${item.participle}`;
-      const decoys = shuffle(pool.filter(v => v.base !== item.base))
-        .slice(0, 3)
-        .map(v => `${v.past} / ${v.participle}`);
+      const decoys = buildWheelVerbDistractors(item, pool);
       const options = shuffle([correct, ...decoys]);
       return {
         prompt: `Landed on "${item.base.toUpperCase()}" (${item.es}) — Choose Past & Participle:`,
@@ -227,15 +286,20 @@ export function mountVerbWheel(container, ctx) {
 
   async function launchLandedChallenge(item, active) {
     const slot = container.querySelector('#vw-challenge-slot');
-    if (!slot || !item) return;
+    const spinBtn = container.querySelector('#vw-spin');
+    if (!slot || !item) {
+      if (spinBtn) spinBtn.disabled = false;
+      return;
+    }
     const q = buildLandedQuestion(item);
     revealed = false;
+    awaitingAnswer = true;
     ansMap = new Map();
     const icons = ['❄️', '⭐', '🎄', '🔔'];
 
-    if (ctx.state.mode === 'live') {
+    if (hasLivePhones()) {
       let timeLeft = 15;
-      const roundId = `vw_${Date.now()}_${spinCount}`;
+      roundId = `vw_${Date.now()}_${spinCount}`;
       await ctx.syncMeta({
         phase: 'playing',
         gameId: 'verbwheel',
@@ -249,8 +313,8 @@ export function mountVerbWheel(container, ctx) {
         }
       });
 
-      ctx.onAnswers((answers) => {
-        if (revealed) return;
+      ctx.onAnswers((answers, _p, meta) => {
+        if (revealed || (meta && meta.roundId && meta.roundId !== roundId)) return;
         for (const a of answers) ansMap.set(a.playerId, a);
         const cntEl = slot.querySelector('#vw-cnt');
         const tot = ctx.getPlayers().length;
@@ -261,7 +325,9 @@ export function mountVerbWheel(container, ctx) {
       const revealLiveWheel = async () => {
         if (revealed) return;
         revealed = true;
+        awaitingAnswer = false;
         clearInterval(timer);
+        if (spinBtn) spinBtn.disabled = false;
         const winners = [];
         const nextScores = { ...ctx.state.scores };
         for (const p of ctx.getPlayers()) {
@@ -333,6 +399,8 @@ export function mountVerbWheel(container, ctx) {
         btn.onclick = async () => {
           if (revealed) return;
           revealed = true;
+          awaitingAnswer = false;
+          if (spinBtn) spinBtn.disabled = false;
           const ok = Number(btn.dataset.idx) === q.correctIdx;
           SFX[ok ? 'correct' : 'wrong']();
           SFX.speakUK(q.speak);
@@ -342,10 +410,11 @@ export function mountVerbWheel(container, ctx) {
           });
           if (ok && active) await ctx.awardPoints(active.id, 150);
           turnIdx++;
+          updateTurnPill();
           const resEl = slot.querySelector('#vw-t-res');
           resEl.innerHTML = `
             <div class="card-compact" style="border-color:${ok ? 'var(--emerald)' : 'var(--danger)'};">
-              <strong>${ok ? '✅ +150 pts!' : `❌ Answer: ${escapeHtml(q.correct)}`}</strong>
+              <strong>${ok ? `✅ +${Math.round(150 * ctx.multiplier)} pts!` : `❌ Answer: ${escapeHtml(q.correct)}`}</strong>
               ${ctx.state.giftStealEnabled && ok && active && spinCount % 2 === 0
                 ? `<button class="btn btn-gold btn-sm" id="vw-t-gift" style="margin-top:8px; width:100%;">🎁 Open Mystery Gift!</button>`
                 : ''}

@@ -402,6 +402,8 @@ export function mountStudentClient(container, ctx) {
       localSubmittedRound = null;
       localChoiceIdx = null;
       localGiftOutcome = null;
+      grinchIdx = 0;
+      grinchHits = 0;
     }
 
     let html = '';
@@ -479,7 +481,7 @@ export function mountStudentClient(container, ctx) {
     // VerboLab 2-form typing
     const verbSend = container.querySelector('#st-verb-submit');
     if (verbSend) {
-      verbSend.onclick = async () => {
+      const submitVerb = async () => {
         const payload = {};
         container.querySelectorAll('.st-verb-in').forEach(inp => {
           payload[inp.dataset.key] = inp.value.trim();
@@ -492,13 +494,18 @@ export function mountStudentClient(container, ctx) {
           await RoomAPI.submitAnswer(ctx.pin, ctx.playerId, roundId, 'type2', payload);
         } catch (err) { ctx.toast(err.message); }
       };
+      verbSend.onclick = submitVerb;
+      container.querySelectorAll('.st-verb-in').forEach(inp => {
+        inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); submitVerb(); } };
+      });
     }
 
     // Pasapalabra mass answer
     const roscoSend = container.querySelector('#st-rosco-send');
     if (roscoSend) {
-      roscoSend.onclick = async () => {
-        const val = container.querySelector('#st-rosco-in')?.value.trim() || '';
+      const roscoIn = container.querySelector('#st-rosco-in');
+      const submitRosco = async () => {
+        const val = roscoIn?.value.trim() || '';
         if (!val) return;
         localSubmittedRound = roundId;
         SFX.tick();
@@ -508,6 +515,10 @@ export function mountStudentClient(container, ctx) {
           await RoomAPI.submitAnswer(ctx.pin, ctx.playerId, roundId, 'rosco', val);
         } catch (err) { ctx.toast(err.message); }
       };
+      roscoSend.onclick = submitRosco;
+      if (roscoIn) {
+        roscoIn.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); submitRosco(); } };
+      }
     }
 
     // Pasapalabra buzzer

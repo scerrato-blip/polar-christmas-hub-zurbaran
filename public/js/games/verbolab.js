@@ -30,6 +30,56 @@ function matchesVerb(input, expected) {
   return accepted.has(cleanIn) || accepted.has(stripAcc(cleanIn));
 }
 
+function buildVerbDistractors(verb, askKey, allPool) {
+  const correctVal = String(verb[askKey] || verb.past).trim();
+  const normCorrect = correctVal.toLowerCase();
+  const base = String(verb.base || '').toLowerCase().trim();
+  const regularEd = base.endsWith('e')
+    ? `${base}d`
+    : (/[^aeiou]y$/.test(base) ? `${base.slice(0, -1)}ied` : `${base}ed`);
+
+  const candidates = [];
+  if (askKey === 'past') {
+    candidates.push(verb.participle, regularEd, `${base}ing`, base, `${base}en`, `${verb.participle}ed`);
+  } else if (askKey === 'participle') {
+    candidates.push(verb.past, regularEd, `${base}ing`, base, `${base}ed`, `${verb.past}en`);
+  } else if (askKey === 'ing') {
+    candidates.push(`${base}ing`, `${base}eing`, verb.past, verb.participle, `${base}ed`, `${base}s`);
+  }
+
+  // Vowel swap decoys for same-verb realism (e.g. sang/sung/sing)
+  const swapSource = String(verb.past || base).split('/')[0].trim();
+  ['a', 'e', 'i', 'o', 'u'].forEach(v => {
+    if (/[aeiou]/.test(swapSource)) {
+      candidates.push(swapSource.replace(/[aeiou]/, v));
+    }
+  });
+
+  const distractors = [];
+  const seen = new Set([normCorrect]);
+  for (const cand of candidates) {
+    const c = String(cand || '').trim();
+    if (!c) continue;
+    const lc = c.toLowerCase();
+    if (seen.has(lc)) continue;
+    seen.add(lc);
+    distractors.push(c);
+    if (distractors.length >= 3) break;
+  }
+
+  if (distractors.length < 3) {
+    for (const other of shuffle(allPool.filter(v => v.base !== verb.base))) {
+      const val = String(other[askKey] || '').trim();
+      if (val && !seen.has(val.toLowerCase())) {
+        seen.add(val.toLowerCase());
+        distractors.push(val);
+      }
+      if (distractors.length >= 3) break;
+    }
+  }
+  return distractors.slice(0, 3);
+}
+
 export function mountVerboLab(container, ctx) {
   let quizType = 'choice'; // 'choice' | 'type2'
   let totalRounds = 10;
@@ -47,8 +97,13 @@ export function mountVerboLab(container, ctx) {
   function cleanup() {
     clearInterval(timer);
     timer = null;
+    if (typeof ctx.onAnswers === 'function') ctx.onAnswers(null);
   }
   ctx.setCleanup(cleanup);
+
+  const hasLivePhones = () => (typeof ctx.hasLivePhones === 'function'
+    ? ctx.hasLivePhones()
+    : (ctx.state.mode === 'live' && ctx.getPlayers().length > 0));
 
   function renderSetup() {
     cleanup();
@@ -62,7 +117,7 @@ export function mountVerboLab(container, ctx) {
         <span class="eyebrow">⚡ VerboLab · Polar Sprint</span>
         <h2 style="margin:6px 0 8px;">Irregular Verbs Challenge</h2>
         <p style="color:var(--text-secondary); margin-bottom:18px;">
-          ${ctx.state.mode === 'live'
+          ${hasLivePhones()
             ? 'Students answer simultaneously on their phones for speed points & Gift Steal!'
             : 'Teams/students take turns at the whiteboard with UK pronunciation.'}
         </p>
@@ -106,16 +161,8 @@ export function mountVerboLab(container, ctx) {
     if (quizType === 'choice') {
       const askKey = shuffle(['past', 'participle', 'ing'])[0];
       const correctVal = String(verb[askKey] || verb.past);
-      const distractors = [];
-      const candidates = shuffle(allPool.filter(v => v.base !== verb.base));
-      for (const c of candidates) {
-        const val = String(c[askKey] || '');
-        if (val && val !== correctVal && !distractors.includes(val)) distractors.push(val);
-        if (distractors.length >= 3) break;
-      }
-      // Also synthesize plausible regular/typo trap if needed
-      if (distractors.length < 3) distractors.push(`${verb.base}ed`, `${verb.base}s`, `was ${verb.base}`);
-      const options = shuffle([correctVal, ...distractors.slice(0, 3)]);
+      const distractors = buildVerbDistractors(verb, askKey, allPool);
+      const options = shuffle([correctVal, ...distractors]);
       return {
         type: 'choice',
         verb,
@@ -128,7 +175,6 @@ export function mountVerboLab(container, ctx) {
       };
     }
 
-    // Type 2 random forms
     const givenKey = shuffle(['base', 'past', 'participle', 'es'])[0];
     const askKeys = shuffle(keys.filter(k => k !== givenKey)).slice(0, 2);
     return {
@@ -158,7 +204,7 @@ export function mountVerboLab(container, ctx) {
     const verb = verbs[qIdx];
     currentQuestion = buildQuestion(verb);
 
-    const isLive = ctx.state.mode === 'live';
+    const isLive = hasLivePhones();
     const maxTime = quizType === 'choice' ? 15 : 25;
     timeLeft = maxTime;
 
@@ -181,8 +227,8 @@ export function mountVerboLab(container, ctx) {
         }
       });
 
-      ctx.onAnswers((answers) => {
-        if (revealed) return;
+      ctx.onAnswers((answers, _players, meta) => {
+        if (revealed || (meta && meta.roundId && meta.roundId !== roundId)) return;
         for (const a of answers) ansMap.set(a.playerId, a);
         const cntEl = container.querySelector('#vl-ans-cnt');
         const totalPlayers = ctx.getPlayers().length;
@@ -202,7 +248,7 @@ export function mountVerboLab(container, ctx) {
         if (timeLeft <= 0) revealLiveRound();
       }, 1000);
     } else {
-      renderTurnBoard();
+      renderTurnBoard(ctx.state.mode === 'live');
     }
   }
 
@@ -261,13 +307,16 @@ export function mountVerboLab(container, ctx) {
     const winners = [];
     const nextScores = { ...ctx.state.scores };
     const nextStreaks = { ...ctx.state.streaks };
+    const counts = [0, 0, 0, 0];
 
     for (const p of ctx.getPlayers()) {
       const sub = ansMap.get(p.id);
       let ok = false;
       if (sub) {
         if (q.type === 'choice') {
-          ok = Number(sub.value) === q.correctIdx;
+          const idx = Number(sub.value);
+          if (idx >= 0 && idx < 4) counts[idx]++;
+          ok = idx === q.correctIdx;
         } else if (sub.value && typeof sub.value === 'object') {
           ok = q.askFields.every(f => matchesVerb(sub.value[f.key], q.expected[f.key]));
         }
@@ -302,6 +351,14 @@ export function mountVerboLab(container, ctx) {
       }
     });
 
+    if (q.type === 'choice') {
+      const icons = ['❄️', '⭐', '🎄', '🔔'];
+      container.querySelectorAll('.choice-btn').forEach((el, idx) => {
+        el.classList.add(idx === q.correctIdx ? 'correct' : 'wrong');
+        el.innerHTML = `<span>${icons[idx % 4]}</span><span style="flex:1;">${escapeHtml(q.options[idx])}</span><span class="pill mono">${counts[idx]}</span>`;
+      });
+    }
+
     const slot = container.querySelector('#vl-reveal-slot');
     if (slot) {
       slot.style.textAlign = 'left';
@@ -327,7 +384,7 @@ export function mountVerboLab(container, ctx) {
     }
   }
 
-  function renderTurnBoard() {
+  function renderTurnBoard(noPhonesNotice = false) {
     const players = ctx.getPlayers();
     const active = players[turnIdx % Math.max(1, players.length)];
     const q = currentQuestion;
@@ -335,10 +392,13 @@ export function mountVerboLab(container, ctx) {
 
     container.innerHTML = `
       <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:14px;">
           <button class="btn btn-secondary btn-sm" id="vl-t-exit">← Hub</button>
           <span class="pill pill-gold">${active ? `${escapeHtml(active.avatar)} ${escapeHtml(active.name)}’s Turn` : 'Practice'}</span>
-          <span class="pill mono">${qIdx + 1} / ${verbs.length}</span>
+          <div style="display:flex; gap:6px; align-items:center;">
+            ${noPhonesNotice ? '<span class="pill" style="font-size:0.75rem;">0 phones · Board Play</span>' : ''}
+            <span class="pill mono">${qIdx + 1} / ${verbs.length}</span>
+          </div>
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px;">
@@ -357,7 +417,7 @@ export function mountVerboLab(container, ctx) {
             `).join('')}
           </div>
         ` : `
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div class="form-row-2" style="margin-bottom:12px;">
             ${q.askFields.map(f => `
               <div>
                 <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--text-secondary); margin-bottom:4px;">${escapeHtml(f.label)}</label>
@@ -371,7 +431,7 @@ export function mountVerboLab(container, ctx) {
       </div>
     `;
 
-    container.querySelector('#vl-t-exit').onclick = () => ctx.rerenderHub();
+    container.querySelector('#vl-t-exit').onclick = () => { cleanup(); ctx.rerenderHub(); };
     container.querySelector('#vl-t-speak').onclick = () => SFX.speakUK(`${q.verb.base}, ${q.verb.past}, ${q.verb.participle}`);
 
     const finishTurn = async (ok) => {
@@ -384,9 +444,9 @@ export function mountVerboLab(container, ctx) {
       }
       const resEl = container.querySelector('#vl-t-res');
       resEl.innerHTML = `
-        <div class="card-compact" style="border-color:${ok ? 'var(--emerald)' : 'var(--danger)'}; display:flex; justify-content:space-between; align-items:center; gap:12px;">
+        <div class="card-compact" style="border-color:${ok ? 'var(--emerald)' : 'var(--danger)'}; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
           <div>
-            <strong>${ok ? '✅ +150 pts!' : '❌ Not quite!'}</strong>
+            <strong>${ok ? `✅ +${Math.round(150 * ctx.multiplier)} pts!` : '❌ Not quite!'}</strong>
             <div style="color:var(--gold); font-weight:700;">${escapeHtml(q.explanation)}</div>
           </div>
           <button class="btn btn-primary" id="vl-t-next">Next Verb →</button>
@@ -412,15 +472,24 @@ export function mountVerboLab(container, ctx) {
 
     const checkBtn = container.querySelector('#vl-t-check');
     if (checkBtn) {
-      checkBtn.onclick = () => {
+      const submitType2 = () => {
         const inputs = Array.from(container.querySelectorAll('.vl-t-in'));
         const ok = inputs.every(inp => matchesVerb(inp.value, q.expected[inp.dataset.key]));
+        inputs.forEach(inp => { inp.disabled = true; });
+        checkBtn.disabled = true;
         finishTurn(ok);
       };
+      checkBtn.onclick = submitType2;
+      const inputs = Array.from(container.querySelectorAll('.vl-t-in'));
+      if (inputs[0]) setTimeout(() => inputs[0].focus(), 50);
+      inputs.forEach(inp => {
+        inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); submitType2(); } };
+      });
     }
   }
 
   function renderSummary() {
+    cleanup();
     SFX.fanfare();
     const ranked = ctx.getPlayers().sort((a, b) => b.score - a.score).slice(0, 5);
     container.innerHTML = `
