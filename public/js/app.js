@@ -10,10 +10,34 @@ const STORAGE_TEACHER_PW = 'polar_teacher_pw_v1';
 const STORAGE_HOST_SESSION = 'polar_host_session_v1';
 const STORAGE_STUDENT_SESSION = 'polar_student_session_v1';
 
+function safeGet(storeName, key, fallback = '') {
+  try {
+    const s = storeName === 'local' ? window.localStorage : window.sessionStorage;
+    const val = s ? s.getItem(key) : null;
+    return val !== null ? val : fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+function safeSet(storeName, key, value) {
+  try {
+    const s = storeName === 'local' ? window.localStorage : window.sessionStorage;
+    if (s) s.setItem(key, value);
+  } catch (_) { }
+}
+
+function safeRemove(storeName, key) {
+  try {
+    const s = storeName === 'local' ? window.localStorage : window.sessionStorage;
+    if (s) s.removeItem(key);
+  } catch (_) { }
+}
+
 const state = {
   view: 'landing', // 'landing' | 'host' | 'student'
-  theme: localStorage.getItem('polar_theme') || 'dark',
-  teacherPassword: sessionStorage.getItem(STORAGE_TEACHER_PW) || '',
+  theme: safeGet('local', 'polar_theme', 'dark'),
+  teacherPassword: safeGet('session', STORAGE_TEACHER_PW, ''),
   host: {
     mode: 'live', // 'live' | 'turn'
     pin: '',
@@ -62,30 +86,28 @@ export function toast(msg) {
 
 function applyTheme() {
   document.documentElement.setAttribute('data-theme', state.theme);
-  localStorage.setItem('polar_theme', state.theme);
+  safeSet('local', 'polar_theme', state.theme);
 }
 
 function saveHostSession() {
-  try {
-    sessionStorage.setItem(STORAGE_HOST_SESSION, JSON.stringify({
-      mode: state.host.mode,
-      pin: state.host.pin,
-      hostToken: state.host.hostToken,
-      course: state.host.course,
-      unitScope: state.host.unitScope,
-      includeChristmas: state.host.includeChristmas,
-      giftStealEnabled: state.host.giftStealEnabled,
-      grinchEnabled: state.host.grinchEnabled,
-      turnTeams: state.host.turnTeams,
-      scores: state.host.scores,
-      streaks: state.host.streaks,
-      adventOpened: state.host.adventOpened
-    }));
-  } catch (_) { }
+  safeSet('session', STORAGE_HOST_SESSION, JSON.stringify({
+    mode: state.host.mode,
+    pin: state.host.pin,
+    hostToken: state.host.hostToken,
+    course: state.host.course,
+    unitScope: state.host.unitScope,
+    includeChristmas: state.host.includeChristmas,
+    giftStealEnabled: state.host.giftStealEnabled,
+    grinchEnabled: state.host.grinchEnabled,
+    turnTeams: state.host.turnTeams,
+    scores: state.host.scores,
+    streaks: state.host.streaks,
+    adventOpened: state.host.adventOpened
+  }));
 }
 
 function clearHostSession() {
-  sessionStorage.removeItem(STORAGE_HOST_SESSION);
+  safeRemove('session', STORAGE_HOST_SESSION);
 }
 
 function stopHostPolling() {
@@ -381,7 +403,7 @@ export function showTeacherPanelModal(onRerender) {
   overlay.querySelector('#tp-lock').onclick = () => {
     close();
     stopHostPolling();
-    sessionStorage.removeItem(STORAGE_TEACHER_PW);
+    safeRemove('session', STORAGE_TEACHER_PW);
     clearHostSession();
     state.teacherPassword = '';
     state.host.pin = '';
@@ -549,7 +571,7 @@ function openTeacherQuickModal(prefillPin = '') {
         includeChristmas: state.host.includeChristmas
       });
       state.teacherPassword = pw;
-      sessionStorage.setItem(STORAGE_TEACHER_PW, pw);
+      safeSet('session', STORAGE_TEACHER_PW, pw);
       state.host.mode = 'live';
       state.host.pin = res.pin;
       state.host.hostToken = res.hostToken;
@@ -572,7 +594,7 @@ function openTeacherQuickModal(prefillPin = '') {
     try {
       await RoomAPI.verifyTeacher(pw);
       state.teacherPassword = pw;
-      sessionStorage.setItem(STORAGE_TEACHER_PW, pw);
+      safeSet('session', STORAGE_TEACHER_PW, pw);
       state.host.mode = 'turn';
       state.host.pin = '';
       state.host.hostToken = '';
@@ -595,7 +617,7 @@ function openTeacherQuickModal(prefillPin = '') {
     try {
       const res = await RoomAPI.teacherReconnect(pin, pw);
       state.teacherPassword = pw;
-      sessionStorage.setItem(STORAGE_TEACHER_PW, pw);
+      safeSet('session', STORAGE_TEACHER_PW, pw);
       state.host.mode = 'live';
       state.host.pin = res.pin;
       state.host.hostToken = res.hostToken;
@@ -736,7 +758,7 @@ function renderLanding(prefillPin = '', autoOpenTeacher = false) {
       state.student.playerId = res.playerId;
       state.student.name = res.player.name;
       state.student.avatar = res.player.avatar;
-      sessionStorage.setItem(STORAGE_STUDENT_SESSION, JSON.stringify({
+      safeSet('session', STORAGE_STUDENT_SESSION, JSON.stringify({
         pin: res.pin,
         playerId: res.playerId,
         name: res.player.name,
@@ -767,7 +789,7 @@ function renderLanding(prefillPin = '', autoOpenTeacher = false) {
         includeChristmas: true
       });
       state.teacherPassword = pw;
-      sessionStorage.setItem(STORAGE_TEACHER_PW, pw);
+      safeSet('session', STORAGE_TEACHER_PW, pw);
       state.host.mode = 'live';
       state.host.pin = res.pin;
       state.host.hostToken = res.hostToken;
@@ -791,7 +813,7 @@ function renderLanding(prefillPin = '', autoOpenTeacher = false) {
     try {
       await RoomAPI.verifyTeacher(pw);
       state.teacherPassword = pw;
-      sessionStorage.setItem(STORAGE_TEACHER_PW, pw);
+      safeSet('session', STORAGE_TEACHER_PW, pw);
       state.host.mode = 'turn';
       state.host.pin = '';
       state.host.hostToken = '';
@@ -814,7 +836,7 @@ function renderLanding(prefillPin = '', autoOpenTeacher = false) {
     try {
       const res = await RoomAPI.teacherReconnect(pin, pw);
       state.teacherPassword = pw;
-      sessionStorage.setItem(STORAGE_TEACHER_PW, pw);
+      safeSet('session', STORAGE_TEACHER_PW, pw);
       state.host.mode = 'live';
       state.host.pin = res.pin;
       state.host.hostToken = res.hostToken;
@@ -864,7 +886,7 @@ function renderStudentView() {
     },
     onLeave: () => {
       stopStudentPolling();
-      sessionStorage.removeItem(STORAGE_STUDENT_SESSION);
+      safeRemove('session', STORAGE_STUDENT_SESSION);
       state.student.pin = '';
       state.student.playerId = '';
       state.view = 'landing';
@@ -894,7 +916,7 @@ function bootstrap() {
   // Restore active Host session if teacher hasn't locked it and no explicit student ?pin= link
   if (!urlPin && state.teacherPassword) {
     try {
-      const savedHost = JSON.parse(sessionStorage.getItem(STORAGE_HOST_SESSION) || 'null');
+      const savedHost = JSON.parse(safeGet('session', STORAGE_HOST_SESSION, 'null'));
       if (savedHost && (savedHost.mode === 'turn' || (savedHost.pin && savedHost.hostToken))) {
         Object.assign(state.host, savedHost);
         state.view = 'host';
@@ -910,7 +932,7 @@ function bootstrap() {
   // Restore active Student session if same PIN or no URL override
   if (!isTeacherLink) {
     try {
-      const savedSt = JSON.parse(sessionStorage.getItem(STORAGE_STUDENT_SESSION) || 'null');
+      const savedSt = JSON.parse(safeGet('session', STORAGE_STUDENT_SESSION, 'null'));
       if (savedSt && savedSt.pin && savedSt.playerId && (!urlPin || urlPin === savedSt.pin)) {
         Object.assign(state.student, savedSt);
         state.view = 'student';
