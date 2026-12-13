@@ -52,6 +52,12 @@ async function runTests() {
     assert.ok(html.includes('Santi Cerrato'), 'HTML must include Santi Cerrato');
     assert.ok(html.includes('cerrato-logo.jpg'), 'HTML must include cerrato-logo.jpg');
 
+    const qrRes = await fetch(`${BASE}/js/vendor/qrcode.js`);
+    assert.equal(qrRes.status, 200);
+    const qrText = await qrRes.text();
+    assert.ok(qrText.length > 5000, 'qrcode.js must not be empty');
+    assert.ok(qrText.includes('qrcode'), 'qrcode.js must define qrcode');
+
     // 2. Teacher password enforcement
     const badVerify = await apiPost({ action: 'verify_teacher', teacherPassword: 'wrong' });
     assert.equal(badVerify.status, 403);
