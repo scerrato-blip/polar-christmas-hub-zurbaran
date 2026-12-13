@@ -1,33 +1,11 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "polar-christmas-hub-zurbaran",
-  "main": "src/worker.js",
+  "name": "polar-xmas-zurbaran",
   "compatibility_date": "2026-12-13",
-  "workers_dev": true,
-  "observability": {
-    "enabled": true,
-    "traces": {
-      "enabled": true
-    }
-  },
-  "assets": {
-    "directory": "./public",
-    "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
-  },
-  "durable_objects": {
-    "bindings": [
-      {
-        "name": "ROOMS",
-        "class_name": "RoomDO"
-      }
-    ]
-  },
-  "migrations": [
+  "pages_build_output_dir": "./public",
+  "services": [
     {
-      "tag": "v1",
-      "new_sqlite_classes": ["RoomDO"]
+      "binding": "ROOM_WORKER",
+      "service": "polar-christmas-hub-zurbaran"
     }
   ]
 }
