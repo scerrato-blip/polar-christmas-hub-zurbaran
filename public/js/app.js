@@ -653,13 +653,37 @@ function isEmbeddedFrame() {
   }
 }
 
+function isMobileOrTablet() {
+  const minScreen = Math.min(window.screen?.width || 9999, window.screen?.height || 9999);
+  return (navigator.maxTouchPoints > 0 && minScreen <= 1024) || window.innerWidth <= 900;
+}
+
+function tryEnterFullscreen() {
+  if (!isMobileOrTablet()) return;
+  try {
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
+    const el = document.documentElement;
+    if (el.requestFullscreen) {
+      el.requestFullscreen({ navigationUI: 'hide' }).catch(() => { });
+    } else if (el.webkitRequestFullscreen) {
+      el.webkitRequestFullscreen();
+    }
+  } catch (_) { }
+}
+
 function renderLanding(prefillPin = '', autoOpenTeacher = false) {
   const app = document.getElementById('app');
   if (!app) return;
   let chosenAvatar = state.student.avatar || '🦌';
   const embedded = isEmbeddedFrame();
+  const mobileBreakout = embedded && isMobileOrTablet();
 
   app.innerHTML = `
+    ${mobileBreakout ? `
+      <div style="margin-bottom:10px;">
+        <a class="btn btn-primary btn-lg" href="${escapeHtml(window.location.href)}" target="_blank" rel="noopener" style="width:100%; text-decoration:none;">⛶ Open Full Screen (Recommended on Mobile / Tablet) →</a>
+      </div>
+    ` : ''}
     <div style="display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-bottom:8px;">
       ${embedded ? `<a class="btn btn-ice btn-sm" href="${escapeHtml(window.location.href)}" target="_blank" rel="noopener" style="text-decoration:none;">⛶ Full Screen</a>` : ''}
       <button class="btn btn-secondary btn-sm" id="ld-theme">${state.theme === 'dark' ? '☀️ Light' : '🌌 Aurora'}</button>
@@ -760,6 +784,7 @@ function renderLanding(prefillPin = '', autoOpenTeacher = false) {
   });
 
   const joinStudent = async () => {
+    tryEnterFullscreen();
     const pin = app.querySelector('#st-pin').value.trim().toUpperCase();
     const name = app.querySelector('#st-name').value.trim();
     if (!pin) { toast('Enter the Room PIN from the board!'); return; }
@@ -920,6 +945,10 @@ function renderApp() {
 function bootstrap() {
   applyTheme();
   initSnowfall();
+
+  if (isMobileOrTablet() && !isEmbeddedFrame()) {
+    window.addEventListener('pointerdown', () => tryEnterFullscreen(), { once: true, passive: true });
+  }
 
   const qs = new URLSearchParams(window.location.search);
   const urlPin = (qs.get('pin') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
