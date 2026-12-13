@@ -165,7 +165,7 @@ h1, h2, h3, h4, .font-display {
   left: 14px;
   bottom: 12px;
   z-index: 90;
-  pointer-events: none;
+  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 9px;
@@ -187,7 +187,7 @@ h1, h2, h3, h4, .font-display {
 .brand-watermark-text {
   display: flex;
   flex-direction: column;
-  line-height: 1.1;
+  line-height: 1.15;
 }
 .brand-watermark-text strong {
   font-family: var(--font-display);
@@ -195,12 +195,15 @@ h1, h2, h3, h4, .font-display {
   font-weight: 800;
   color: var(--text);
 }
-.brand-watermark-text span {
-  font-size: 0.65rem;
+.brand-watermark-text a {
+  font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
   color: var(--gold);
-  text-transform: uppercase;
+  text-decoration: none;
+  text-transform: none;
+}
+.brand-watermark-text a:hover {
+  text-decoration: underline;
 }
 @media (max-width: 600px) {
   .brand-watermark {
@@ -211,7 +214,7 @@ h1, h2, h3, h4, .font-display {
   }
   .brand-watermark img { width: 26px; height: 26px; }
   .brand-watermark-text strong { font-size: 0.74rem; }
-  .brand-watermark-text span { display: none; }
+  .brand-watermark-text a { font-size: 0.64rem; }
 }
 
 /* Cards & Frosted Ice Panels */
