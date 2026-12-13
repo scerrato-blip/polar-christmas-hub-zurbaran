@@ -22,6 +22,8 @@ export function mountStudentClient(container, ctx) {
   function renderHeader(data) {
     const score = data?.myScore ?? 0;
     const rank = data?.myRank ? `#${data.myRank}` : '—';
+    let embedded = false;
+    try { embedded = window.self !== window.top; } catch (_) { embedded = true; }
     return `
       <header class="topbar" style="padding:10px 14px; margin-bottom:14px;">
         <div class="topbar-left">
@@ -30,6 +32,7 @@ export function mountStudentClient(container, ctx) {
         </div>
         <div class="topbar-right">
           <span class="pill mono">PIN ${escapeHtml(ctx.pin)}</span>
+          ${embedded ? `<a class="btn btn-ice btn-sm" href="${escapeHtml(window.location.origin + '/?pin=' + ctx.pin)}" target="_blank" rel="noopener" style="text-decoration:none;" title="Open Full Screen">⛶</a>` : ''}
           <button class="btn btn-secondary btn-sm" id="st-theme">🌓</button>
           <button class="btn btn-secondary btn-sm" id="st-teacher">👩‍🏫</button>
           <button class="btn btn-ghost btn-sm" id="st-leave">Leave</button>

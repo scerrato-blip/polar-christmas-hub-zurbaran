@@ -198,7 +198,7 @@ export function showQrModal() {
       </div>
       <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:24px;">
         <div class="qr-box">${renderQrSvg(joinUrl, 6)}</div>
-        <div style="flex:1; min-width:220px; text-align:left;">
+        <div style="flex:1; min-width:0; text-align:left;">
           <div style="color:var(--text-secondary); font-weight:700; font-size:0.9rem;">ROOM PIN</div>
           <div class="mono" style="font-size:3.2rem; font-weight:900; color:var(--gold); letter-spacing:0.12em; line-height:1.1;">${state.host.pin}</div>
           <p style="color:var(--text-secondary); font-size:0.92rem; margin:10px 0;">
@@ -644,13 +644,23 @@ function openTeacherQuickModal(prefillPin = '') {
   };
 }
 
+function isEmbeddedFrame() {
+  try {
+    return window.self !== window.top;
+  } catch (_) {
+    return true;
+  }
+}
+
 function renderLanding(prefillPin = '', autoOpenTeacher = false) {
   const app = document.getElementById('app');
   if (!app) return;
   let chosenAvatar = state.student.avatar || '🦌';
+  const embedded = isEmbeddedFrame();
 
   app.innerHTML = `
-    <div style="display:flex; justify-content:flex-end; gap:8px; margin-bottom:8px;">
+    <div style="display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-bottom:8px;">
+      ${embedded ? `<a class="btn btn-ice btn-sm" href="${escapeHtml(window.location.href)}" target="_blank" rel="noopener" style="text-decoration:none;">⛶ Full Screen</a>` : ''}
       <button class="btn btn-secondary btn-sm" id="ld-theme">${state.theme === 'dark' ? '☀️ Light' : '🌌 Aurora'}</button>
       <button class="btn btn-primary btn-sm" id="ld-teacher-btn">👩‍🏫 Teacher Mode</button>
     </div>
@@ -705,7 +715,7 @@ function renderLanding(prefillPin = '', autoOpenTeacher = false) {
           <input id="tc-pw" class="ctrl" type="password" placeholder="Enter teacher password" value="${escapeHtml(state.teacherPassword)}" />
         </div>
 
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:10px;">
           <div>
             <label style="display:block; font-size:0.78rem; font-weight:700; color:var(--text-secondary); margin-bottom:4px;">LEVEL</label>
             <select id="tc-course" class="ctrl">
@@ -725,9 +735,9 @@ function renderLanding(prefillPin = '', autoOpenTeacher = false) {
         <button type="button" class="btn btn-ice btn-lg" id="tc-start-live">📱 Start Live Mobile Room (QR + PIN)</button>
         <button type="button" class="btn btn-secondary btn-lg" id="tc-start-turn">🖥️ No Mobiles · Turn-Based Board</button>
 
-        <div class="card-compact" style="display:flex; gap:8px; align-items:center;">
-          <input id="tc-reconn-pin" class="ctrl mono" placeholder="Room PIN" maxlength="6" style="max-width:130px; text-align:center;" value="${escapeHtml(prefillPin)}" />
-          <button type="button" class="btn btn-ghost" id="tc-reconn-btn" style="flex:1;">🔗 Reconnect to Room</button>
+        <div class="card-compact" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+          <input id="tc-reconn-pin" class="ctrl mono" placeholder="Room PIN" maxlength="6" style="flex:1 1 110px; min-width:100px; text-align:center;" value="${escapeHtml(prefillPin)}" />
+          <button type="button" class="btn btn-ghost" id="tc-reconn-btn" style="flex:2 1 150px;">🔗 Reconnect to Room</button>
         </div>
       </section>
     </div>
